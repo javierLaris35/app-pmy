@@ -32,6 +32,9 @@ import { PackageInfo } from "@/lib/types";
 import type { WarehousePackageInfo } from "@/components/warehouse/shared/warehouse-package-list.helpers";
 import { normalizeScannedCode } from "@/lib/tracking/normalize-scan";
 import { addNewCodes, matchValidatedPackages } from "@/components/scanner/scan-normalize";
+import { classifyExpiration, expirationLabel } from "@/lib/expiration";
+import { useAlertDay } from "@/hooks/use-alert-day";
+import { announceScan } from "@/lib/sounds";
 import { useScanBuffer, type ScanView } from "@/components/scanner/use-scan-buffer";
 
 /**
@@ -162,19 +165,11 @@ export const ScanInput = forwardRef<ScanInputHandle, ScanInputProps>(function Sc
 
   /* ===================== Helpers de fecha ===================== */
 
-  const isDueToday = (date?: string | null) =>
-    !!date && new Date(date).toDateString() === new Date().toDateString();
-
-  const isDueTomorrow = (date?: string | null) => {
-    if (!date) return false;
-    const today = new Date();
-    const tomorrow = new Date(
-      today.getFullYear(),
-      today.getMonth(),
-      today.getDate() + 1
-    );
-    return new Date(date).toDateString() === tomorrow.toDateString();
-  };
+  // Regla común de vencimientos (lib/expiration): hoy / mañana / siguiente día hábil,
+  // sin marcar entregadas ni devueltas.
+  const alertDay = useAlertDay();
+  const expirationOf = (p: PackageInfo) =>
+    p.isPendingValidation ? null : classifyExpiration(p as any, alertDay);
 
   const formatDate = (date?: string | null) =>
     date
@@ -189,21 +184,25 @@ export const ScanInput = forwardRef<ScanInputHandle, ScanInputProps>(function Sc
 
   /* ===================== Contadores ===================== */
 
-  const { dueTodayCount, dueTomorrowCount, notFoundCount } = useMemo(() => {
+  const { dueTodayCount, dueTomorrowCount, dueNextDayCount, notFoundCount } = useMemo(() => {
     let today = 0;
     let tomorrow = 0;
+    let nextDay = 0;
     let notFound = 0;
 
     packages.forEach((p) => {
       if (!p.isPendingValidation) {
-        if (isDueToday(p.commitDateTime)) today++;
-        else if (isDueTomorrow(p.commitDateTime)) tomorrow++;
+        const kind = expirationOf(p);
+        if (kind === "today") today++;
+        else if (kind === "tomorrow") tomorrow++;
+        else if (kind === "nextOpDay") nextDay++;
         else if (!p.commitDateTime && !p.payment) notFound++;
       }
     });
 
-    return { dueTodayCount: today, dueTomorrowCount: tomorrow, notFoundCount: notFound };
-  }, [packages]);
+    return { dueTodayCount: today, dueTomorrowCount: tomorrow, dueNextDayCount: nextDay, notFoundCount: notFound };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [packages, alertDay]);
 
   /* ===================== Copiar ===================== */
 
@@ -300,9 +299,7 @@ export const ScanInput = forwardRef<ScanInputHandle, ScanInputProps>(function Sc
 
   // Emitir si hay guías que vencen mañana.
   useEffect(() => {
-    const dueTomorrow = packages.filter(
-      (p) => !p.isPendingValidation && isDueTomorrow(p.commitDateTime)
-    );
+    const dueTomorrow = packages.filter((p) => expirationOf(p) === "tomorrow");
 
     dueTomorrow.forEach((p) => shownTomorrowRef.current.add(p.trackingNumber));
 
@@ -329,6 +326,10 @@ export const ScanInput = forwardRef<ScanInputHandle, ScanInputProps>(function Sc
       if (!normalizedLines.length) return;
 
       if (mode === "batch") {
+        // Escaneo repetido (no trae ninguna guía nueva): aviso estándar de duplicada.
+        if (addNewCodes(packagesRef.current, normalizedLines).length === 0) {
+          announceScan({ duplicate: true });
+        }
         setPackages((prev) => {
           const toAdd = addNewCodes(prev, normalizedLines);
           return toAdd.length ? [...prev, ...toAdd] : prev;
@@ -547,14 +548,16 @@ export const ScanInput = forwardRef<ScanInputHandle, ScanInputProps>(function Sc
                 displayPackages.map((pkg) => {
                   const validated = !pkg.isPendingValidation;
                   const isNotFound = validated && !pkg.commitDateTime && !pkg.payment;
-                  const today = validated && isDueToday(pkg.commitDateTime);
-                  const tomorrow = validated && isDueTomorrow(pkg.commitDateTime);
+                  const expKind = validated ? expirationOf(pkg) : null;
+                  const today = expKind === "today";
+                  const tomorrow = expKind === "tomorrow";
+                  const nextDay = expKind === "nextOpDay";
                   const isDhl = pkg.shipmentType === "dhl";
                   const accent = !validated
                     ? "border-l-primary/60"
                     : today
                     ? "border-l-red-500"
-                    : tomorrow
+                    : tomorrow || nextDay
                     ? "border-l-amber-400"
                     : pkg.payment
                     ? "border-l-blue-400"
@@ -620,15 +623,14 @@ export const ScanInput = forwardRef<ScanInputHandle, ScanInputProps>(function Sc
                               "flex items-center gap-1 text-xs",
                               today
                                 ? "font-semibold text-red-600"
-                                : tomorrow
+                                : tomorrow || nextDay
                                 ? "font-semibold text-amber-600"
                                 : "text-muted-foreground"
                             )}
                           >
                             <Calendar className="h-3 w-3 shrink-0" />
                             <span>{formatDate(pkg.commitDateTime)}</span>
-                            {today && <span>(Vence hoy)</span>}
-                            {tomorrow && <span>(Vence mañana)</span>}
+                            {expKind && <span>({expirationLabel(expKind, alertDay)})</span>}
                           </div>
                         )}
 
@@ -673,6 +675,14 @@ export const ScanInput = forwardRef<ScanInputHandle, ScanInputProps>(function Sc
                 value={dueTomorrowCount}
                 className="border-amber-200 bg-amber-50 text-amber-700"
               />
+              {alertDay && dueNextDayCount > 0 && (
+                <MetricChip
+                  icon={Calendar}
+                  label={alertDay.weekday.charAt(0).toUpperCase() + alertDay.weekday.slice(1)}
+                  value={dueNextDayCount}
+                  className="border-amber-200 bg-amber-50 text-amber-700"
+                />
+              )}
               <MetricChip
                 icon={HelpCircle}
                 label="No encontradas"

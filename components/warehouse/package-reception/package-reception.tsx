@@ -43,7 +43,10 @@ import { WeekRangePicker } from '@/components/shared/week-range-picker'
 import { getWeekRange, WeekRange } from '@/lib/week'
 import { usePickUpHistory } from '@/hooks/services/pick-up/use-pick-up-history'
 import { useToast } from '@/components/ui/use-toast'
-import { playSound } from '@/lib/sounds'
+import { announceError, announceSaved, announceScan } from '@/lib/sounds'
+import { announcePackages } from '@/lib/scan-announce'
+import { useAlertDay } from '@/hooks/use-alert-day'
+import { isValidScannedCode, normalizeScannedCode } from '@/lib/tracking/normalize-scan'
 import { PackageInfo } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
@@ -72,6 +75,8 @@ const typeLabel = (t: PickUpType | null) => TYPE_OPTIONS.find((o) => o.value ===
 
 export default function PackageReception() {
   const { toast } = useToast()
+  // Regla común de vencimientos (hoy / mañana / siguiente día hábil).
+  const alertDay = useAlertDay()
   const user = useAuthStore((s) => s.user)
   const hasHydrated = useAuthStore((s) => s.hasHydrated)
 
@@ -156,6 +161,14 @@ export default function PackageReception() {
 
     const trackingNumber = scanInput.trim().toUpperCase()
 
+    if (!isValidScannedCode(normalizeScannedCode(trackingNumber))) {
+      announceScan({ invalid: true })
+      setError(`Formato de guía inválido: ${trackingNumber}`)
+      setScanInput('')
+      inputRef.current?.focus()
+      return
+    }
+
     // Dedup CRUZADO: una guía solo puede estar en UNA de las dos listas.
     const existsIn = lists.ocurre.some((p) => p.trackingNumber === trackingNumber)
       ? 'ocurre'
@@ -163,7 +176,7 @@ export default function PackageReception() {
       ? 'entrega_bodega'
       : null
     if (existsIn) {
-      playSound('duplicate')
+      announceScan({ duplicate: true })
       setError(`Este paquete ya está en la lista de ${typeLabel(existsIn as PickUpType)}.`)
       setScanInput('')
       inputRef.current?.focus()
@@ -190,10 +203,15 @@ export default function PackageReception() {
         commitDateTime: info?.commitDateTime || new Date(),
       }
       setLists((prev) => ({ ...prev, [pickUpType]: [newPackage, ...prev[pickUpType]] }))
-      playSound('ok')
+      // Sonido + frase estándar, con vencimientos (fecha real de la guía, no la de respaldo).
+      announcePackages(
+        [{ isValid: true, trackingNumber, commitDateTime: info?.commitDateTime ?? null, status: info?.status ?? null }],
+        { alertDay, notify: toast },
+      )
     } catch (err: any) {
       const status = err?.response?.status
-      playSound(status === 404 ? 'notFound' : 'error')
+      const offline = typeof navigator !== 'undefined' && navigator.onLine === false
+      announceScan(status === 404 ? { notFound: true } : offline ? { offline: true } : { error: true })
       setError(
         status === 404
           ? `No se encontró la guía ${trackingNumber} en el sistema.`
@@ -204,7 +222,7 @@ export default function PackageReception() {
     setScanInput('')
     setIsScanning(false)
     inputRef.current?.focus()
-  }, [scanInput, lists, pickUpType, effectiveSucursalId])
+  }, [scanInput, lists, pickUpType, effectiveSucursalId, alertDay, toast])
 
   const handleKeyPress = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter') handleScan()
@@ -240,7 +258,7 @@ export default function PackageReception() {
       )
       await savePackageReception({ subsidiaryId: effectiveSucursalId, items })
       setShowSuccess(true)
-      playSound('saved')
+      announceSaved()
       toast({
         title: 'Registro exitoso',
         description: `${total} paquete(s): ${counts.ocurre} ocurre, ${counts.entrega_bodega} entrega.`,
@@ -252,7 +270,7 @@ export default function PackageReception() {
       }, 1500)
     } catch (err: any) {
       const msg = err?.response?.data?.message || 'No se pudo completar el registro. Intenta de nuevo.'
-      playSound('error')
+      announceError()
       toast({ title: 'Error al registrar', description: String(msg), variant: 'destructive' })
     } finally {
       setIsSaving(false)

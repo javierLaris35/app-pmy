@@ -1,17 +1,19 @@
 // components/warehouse/shared/warehouse-scan.ts
-import type { SoundKind } from "@/lib/sounds";
+import { announceScan, pickScanCase, playSound, speak as sayText, type ScanResultFlags, type SoundKind } from "@/lib/sounds";
+import { classifyExpiration, expirationFlagsFor } from "@/lib/expiration";
+import type { AlertDay } from "@/lib/next-operating-day";
 import { PackageInfo } from "@/lib/types";
 import { toPackageInfo, WarehousePackageInfo } from "@/components/warehouse/shared/warehouse-package-list.helpers";
-import { isToday } from "@/components/warehouse/shared/warehouse-utils";
 import type { ScanResolution } from "@/components/scanner/scan-input";
 import { compareByCarrierThenZip } from "@/lib/tracking/sort-by-zip";
+import { isValidScannedCode, normalizeScannedCode } from "@/lib/tracking/normalize-scan";
 
 const countPieces = (p: WarehousePackageInfo) =>
   1 + (p.pieces?.length || 0) + (p.existingPieces?.length || 0);
 
 export function computeWarehouseStats(packages: PackageInfo[]) {
   const ps = packages as WarehousePackageInfo[];
-  const expiringToday = ps.filter((p) => isToday(new Date(p.commitDateTime as any)));
+  const expiringToday = ps.filter((p) => classifyExpiration(p as any, null) === "today");
   const highValue = ps.filter((p) => p.isHighValue);
   const cargo = ps.filter((p) => p.isCharge);
   const withCharges = ps.filter((p) => !!p.payment);
@@ -102,33 +104,45 @@ export function makeResolveWarehouseScan(deps: {
   validate: (code: string, warehouseId: string, ctx: "inbound" | "outbound") => Promise<any>;
   warehouseId: string;
   context: "inbound" | "outbound";
-  /** Voz + sonido común (lib/sounds). */
+  /** Voz + sonido común (lib/sounds) para avisos que no son resultado de escaneo (remesa). */
   speak?: (t: string, sound?: SoundKind) => void;
+  /** Día que se vigila cuando mañana no se opera (regla común de vencimientos). */
+  alertDay?: AlertDay | null;
 }) {
-  const { validate, warehouseId, context, speak } = deps;
+  const { validate, warehouseId, context, speak, alertDay = null } = deps;
+  // Resultado del escaneo: sonido + frase estándar (misma prioridad en todas las pantallas).
+  const announce = (flags: ScanResultFlags) => announceScan(flags, { nextDayName: alertDay?.weekday });
   return async (code: string, current: PackageInfo[]): Promise<ScanResolution> => {
+    // 0. Formato (misma regla FedEx/DHL que todos los escáneres).
+    if (!isValidScannedCode(normalizeScannedCode(code))) {
+      announce({ invalid: true }); return { action: "reject", message: `Formato de guía inválido: ${code}` };
+    }
     // 1. Defensa local.
     const localMatch = current.find(
       (p) => p.trackingNumber === code || (p as WarehousePackageInfo).dhlUniqueId === code,
     );
     if (localMatch) {
       if ((localMatch as WarehousePackageInfo).dhlUniqueId === code) {
-        speak?.("Pieza repetida.", "duplicate"); return { action: "reject", message: `La pieza ${code} ya está en la lista.` };
+        announce({ duplicate: true }); return { action: "reject", message: `La pieza ${code} ya está en la lista.` };
       }
       if (localMatch.trackingNumber === code) {
         if ((localMatch.shipmentType || "").toLowerCase() === "dhl") {
-          speak?.("Guía principal detectada. Confirme remesa.");
+          speak?.("Guía principal detectada. Confirme remesa.", "notify");
           return { action: "remittance", masterTracking: localMatch.trackingNumber };
         }
-        speak?.("Guía repetida.", "duplicate"); return { action: "reject", message: `Guía ya en lista: ${code}` };
+        announce({ duplicate: true }); return { action: "reject", message: `Guía ya en lista: ${code}` };
       }
     }
     // 2. Backend.
     let result: any;
     try { result = await validate(code, warehouseId, context); }
-    catch { speak?.("Error de sistema", "error"); return { action: "reject", message: "Error de servidor" }; }
+    catch {
+      const offline = typeof navigator !== "undefined" && navigator.onLine === false;
+      announce(offline ? { offline: true } : { error: true });
+      return { action: "reject", message: offline ? "Sin conexión" : "Error de servidor" };
+    }
     if (result?.isValid === false) {
-      speak?.("No encontrado.", "notFound"); return { action: "reject", message: result.reason || "No encontrado en sistema" };
+      announce({ notFound: true }); return { action: "reject", message: result.reason || "No encontrado en sistema" };
     }
     // 3. Dedup post-backend.
     const dup = current.find((p) => {
@@ -139,9 +153,9 @@ export function makeResolveWarehouseScan(deps: {
     });
     if (dup) {
       if ((result.shipmentType || "").toLowerCase() === "dhl") {
-        speak?.("Guía repetida. Confirme remesa."); return { action: "remittance", masterTracking: result.trackingNumber };
+        speak?.("Guía repetida. Confirme remesa.", "notify"); return { action: "remittance", masterTracking: result.trackingNumber };
       }
-      speak?.("Paquete duplicado.", "duplicate"); return { action: "reject", message: `El paquete con guía ${result.trackingNumber} ya está en la lista.` };
+      announce({ duplicate: true }); return { action: "reject", message: `El paquete con guía ${result.trackingNumber} ya está en la lista.` };
     }
     // 4. Válido → PackageInfo listo para mostrar.
     const pkg = toPackageInfo({
@@ -156,10 +170,19 @@ export function makeResolveWarehouseScan(deps: {
       recipientName: result.recipientName || "",
       recipientAddress: result.recipientAddress || "",
     });
-    if (result.statusWarning) speak?.("Atención, revise el estado del paquete.", "ok");
-    else if ((result.existingPieces || []).length > 0) speak?.("Guía existente. Escanee piezas restantes.", "ok");
-    else if (isToday(new Date(result.commitDateTime))) speak?.("Vence hoy", "expiresToday");
-    else speak?.("Registrado", "ok");
+    // Vencimiento (hoy / mañana / siguiente día hábil) y advertencia de estado se avisan
+    // siempre con la prioridad común; antes la advertencia o las piezas tapaban "Vence hoy".
+    const flags: ScanResultFlags = {
+      ...expirationFlagsFor(result, alertDay),
+      warning: !!result.statusWarning,
+      added: true,
+    };
+    if (pickScanCase(flags) === "added" && (result.existingPieces || []).length > 0) {
+      playSound("ok");
+      sayText("Guía existente. Escanee piezas restantes.");
+    } else {
+      announce(flags);
+    }
     return { action: "add", package: pkg };
   };
 }

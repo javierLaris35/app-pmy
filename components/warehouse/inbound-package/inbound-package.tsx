@@ -1,6 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { announceError, announceSaved, announceScan } from "@/lib/sounds"
 import { CheckCircle2, AlertTriangle, FileSpreadsheet, History, Keyboard, PackagePlus } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -122,8 +123,9 @@ export default function InboundPackage() {
         warehouseId: s.effectiveWarehouseId,
         context: "inbound",
         speak: s.safeSpeak,
+        alertDay: s.alertDay,
       }),
-    [s.effectiveWarehouseId, s.safeSpeak],
+    [s.effectiveWarehouseId, s.safeSpeak, s.alertDay],
   )
 
   // ---- Diálogo de remesa DHL (estado local; reusa WarehouseRemittanceDialog) ----
@@ -160,13 +162,13 @@ export default function InboundPackage() {
 
     if (master && (master.pieces?.includes(piece) || master.existingPieces?.includes(piece))) {
       setRemittance((d) => ({ ...d, error: `Pieza duplicada o ya registrada: ${piece}` }))
-      s.safeSpeak("Pieza duplicada", "duplicate")
+      announceScan({ duplicate: true })
       setTimeout(() => pieceInputRef.current?.select(), 50)
       return
     }
 
     scanRef.current?.attachPieces(remittance.masterTracking, [piece])
-    s.safeSpeak("Pieza agregada", "ok")
+    announceScan({ added: true })
     setRemittance((d) => ({ ...d, error: null, pieceInput: "" }))
     setTimeout(() => pieceInputRef.current?.focus(), 50)
   }, [remittance.pieceInput, remittance.masterTracking, packages, s.safeSpeak])
@@ -221,7 +223,7 @@ export default function InboundPackage() {
     if (isReadyToFinish) {
       s.toggleModal("signatures", true)
     } else {
-      s.safeSpeak("Faltan datos para finalizar", "notFound")
+      announceError("Faltan datos para finalizar")
     }
   }
 
@@ -265,7 +267,7 @@ export default function InboundPackage() {
       try {
         await saveWarehouseInbound(buildInboundPayload())
         // La notificación por correo (PDF + Excel) la envía el backend.
-        s.safeSpeak("Entrada guardada con éxito", "saved")
+        announceSaved()
         // Limpia el buffer del escáner en la ruta de éxito (evita guías colgadas).
         scanRef.current?.clear()
         setPackages([])
@@ -276,7 +278,7 @@ export default function InboundPackage() {
         toast({ title: "Entrada a bodega guardada", description: "Entrada guardada con éxito." })
       } catch (error) {
         console.error("Error al guardar la entrada en bodega:", error)
-        s.safeSpeak("Error al guardar en el servidor", "error")
+        announceError()
       }
     })
   }

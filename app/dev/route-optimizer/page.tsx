@@ -22,13 +22,15 @@ import { Progress } from "@/components/ui/progress"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { toast } from "@/lib/toast"
-import { toDateInputValue, todayInputValue, addDaysInputValue } from "@/utils/date.utils"
+import { toDateInputValue, todayInputValue } from "@/utils/date.utils"
 import { osrmTrip, osrmRoute, litersFor, type LatLng } from "@/lib/routing/osrm"
 import { RouteMap, type MapStop, type MapRoute } from "@/components/dev/route-optimizer/route-map"
 import { validateTrackingNumber } from "@/lib/services/package-dispatchs"
 import { geocodeAddress, saveManualGeocode } from "@/lib/services/geocode"
 import { normalizeScannedCode, isValidScannedCode } from "@/lib/tracking/normalize-scan"
-import { initSounds, playScanResult, playSound } from "@/lib/sounds"
+import { announceScan, initSounds } from "@/lib/sounds"
+import { announcePackages } from "@/lib/scan-announce"
+import { useAlertDay } from "@/hooks/use-alert-day"
 import type { PackageInfo } from "@/lib/types"
 import { useRouteOptimizerStore, type Stop, type VariantId } from "@/store/route-optimizer.store"
 
@@ -47,7 +49,6 @@ interface Variant {
 const norm = (s?: string) => (s ?? "").toLowerCase().replace(/\s+/g, " ").trim()
 const stopKeyOf = (name?: string, address?: string, zip?: string) => `${norm(name)}|${norm(address)}|${norm(zip)}`
 const isTodayDate = (iso?: string) => { try { return !!iso && toDateInputValue(new Date(iso)) === todayInputValue() } catch { return false } }
-const isTomorrowDate = (iso?: string) => { try { return !!iso && toDateInputValue(new Date(iso)) === addDaysInputValue(1) } catch { return false } }
 
 function RouteOptimizerContent() {
   const user = useAuthStore((s) => s.user)
@@ -80,6 +81,8 @@ function RouteOptimizerContent() {
   const [geoTick, setGeoTick] = useState(0)
 
   useEffect(() => { initSounds() }, [])
+  // Regla común de vencimientos (hoy / mañana / siguiente día hábil).
+  const alertDay = useAlertDay()
 
   // Default de sucursal = la del usuario (solo si el store está vacío).
   useEffect(() => {
@@ -126,34 +129,34 @@ function RouteOptimizerContent() {
     if (!subsidiaryId) { toast.error("Selecciona primero la sucursal."); return }
 
     const n = normalizeScannedCode(raw)
-    if (!isValidScannedCode(n)) { playSound("invalid"); toast.error(`Código inválido: ${raw}`); return }
+    if (!isValidScannedCode(n)) { announceScan({ invalid: true }); toast.error(`Código inválido: ${raw}`); return }
     const code = n.code
 
-    if (useRouteOptimizerStore.getState().isScanned(code)) { playSound("duplicate"); toast.info("Ese paquete ya fue escaneado."); return }
+    if (useRouteOptimizerStore.getState().isScanned(code)) { announceScan({ duplicate: true }); toast.info("Ese paquete ya fue escaneado."); return }
 
     setValidating(true)
     let info: PackageInfo
     try {
       info = await validateTrackingNumber(code, subsidiaryId)
     } catch {
-      playSound("notFound"); toast.error("Error validando el paquete."); setValidating(false); return
+      announceScan(typeof navigator !== "undefined" && navigator.onLine === false ? { offline: true } : { error: true })
+      toast.error("Error validando el paquete."); setValidating(false); return
     } finally {
       setValidating(false)
       scanInputRef.current?.focus()
     }
 
-    if (!info?.isValid) { playSound("notFound"); toast.error(info?.reason || "Paquete no válido."); return }
+    if (!info?.isValid) { announceScan({ notFound: true }); toast.error(info?.reason || "Paquete no válido."); return }
 
     const store = useRouteOptimizerStore.getState()
     const pkgKey = (info as any).dhlUniqueId || info.trackingNumber || code
-    if (store.isScanned(pkgKey)) { playSound("duplicate"); toast.info("Ese paquete ya fue escaneado."); return }
+    if (store.isScanned(pkgKey)) { announceScan({ duplicate: true }); toast.info("Ese paquete ya fue escaneado."); return }
     store.markScanned(pkgKey, code)
 
     const prio = isTodayDate(info.commitDateTime) || String(info.priority) === "alta"
-    playScanResult({
-      expiresToday: isTodayDate(info.commitDateTime),
-      expiresTomorrow: isTomorrowDate(info.commitDateTime),
-      added: true,
+    announcePackages([info], {
+      alertDay,
+      notify: (n) => (n.variant ? toast.error(n.title, { description: n.description }) : toast.warning(n.title, { description: n.description })),
     })
 
     const id = stopKeyOf(info.recipientName, info.recipientAddress, info.recipientZip)

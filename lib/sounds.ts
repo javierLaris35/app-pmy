@@ -18,6 +18,10 @@
  *
  * Los tonos se generan con Web Audio (no hay archivos .mp3/.wav). Ninguna
  * función de este módulo lanza errores.
+ *
+ * Escáneres: usar `announceScan(flags)`. Elige UN caso por prioridad y toca su
+ * sonido + dice su frase (catálogo `SCAN_PHRASES`). Así todas las pantallas
+ * suenan y hablan igual. Los vencimientos se calculan con `lib/expiration`.
  */
 
 export type SoundKind =
@@ -30,6 +34,7 @@ export type SoundKind =
   | "expiresMonday"
   | "saved"
   | "error"
+  | "warning"
   | "notify";
 
 interface Tone {
@@ -60,6 +65,8 @@ export const SOUND_TONES: Record<SoundKind, Tone[]> = {
   expiresMonday: [t(600, 0, 0.1, "sine", 0.15), t(800, 0.13, 0.1, "sine", 0.15), t(1000, 0.26, 0.14, "sine", 0.15)],
   saved: [t(660, 0, 0.08, "sine", 0.14), t(990, 0.1, 0.14, "sine", 0.14)],
   error: [t(330, 0, 0.16, "square", 0.12), t(220, 0.2, 0.24, "square", 0.12)],
+  /** Advertencia (p. ej. revisar estado del paquete): 3 toques cortos medios. */
+  warning: [t(988, 0, 0.06, "triangle", 0.15), t(988, 0.09, 0.06, "triangle", 0.15), t(988, 0.18, 0.06, "triangle", 0.15)],
   notify: [t(784, 0, 0.08, "sine", 0.1), t(1175, 0.1, 0.16, "sine", 0.1)],
 };
 
@@ -74,40 +81,118 @@ export function soundDurationMs(kind: SoundKind): number {
 // ---------------------------------------------------------------------------
 
 export interface ScanResultFlags {
+  /** Formato de guía inválido (no se mandó al servidor). */
   invalid?: boolean;
   notFound?: boolean;
+  /** Falló el servidor al validar. */
+  error?: boolean;
+  /** Sin internet: la guía queda pendiente y se valida después. */
+  offline?: boolean;
   expiresToday?: boolean;
+  /** Vence el siguiente día que se opera (mañana es domingo o festivo). */
   expiresMonday?: boolean;
   expiresTomorrow?: boolean;
+  /** Advertencia sobre el paquete (estado a revisar). */
+  warning?: boolean;
   duplicate?: boolean;
   /** Se agregó al menos una guía/pieza válida. */
   added?: boolean;
 }
 
-export const SCAN_PRIORITY: (keyof ScanResultFlags)[] = [
+export type ScanCase = keyof ScanResultFlags;
+
+export const SCAN_PRIORITY: ScanCase[] = [
   "invalid",
   "notFound",
+  "error",
+  "offline",
   "expiresToday",
   "expiresMonday",
   "expiresTomorrow",
+  "warning",
   "duplicate",
   "added",
 ];
 
-const FLAG_TO_SOUND: Record<keyof ScanResultFlags, SoundKind> = {
+const FLAG_TO_SOUND: Record<ScanCase, SoundKind> = {
   invalid: "invalid",
   notFound: "notFound",
+  error: "error",
+  offline: "error",
   expiresToday: "expiresToday",
   expiresMonday: "expiresMonday",
   expiresTomorrow: "expiresTomorrow",
+  warning: "warning",
   duplicate: "duplicate",
   added: "ok",
 };
 
+/** Frase estándar de cada caso (la misma en todas las pantallas). */
+export const SCAN_PHRASES: Record<ScanCase, string> = {
+  invalid: "Formato inválido",
+  notFound: "No encontrada",
+  error: "Error de sistema",
+  offline: "Sin conexión, se valida después",
+  expiresToday: "Vence hoy",
+  expiresMonday: "Vence el siguiente día hábil",
+  expiresTomorrow: "Vence mañana",
+  warning: "Revise el estado del paquete",
+  duplicate: "Duplicada",
+  added: "Registrado",
+};
+
+/** Frases estándar fuera del escaneo. */
+export const EVENT_PHRASES = {
+  saved: "Guardado con éxito",
+  saveError: "No se pudo guardar",
+  missingData: "Faltan datos",
+} as const;
+
+/** Caso más importante del resultado (o null si no hay nada que avisar). */
+export function pickScanCase(flags: ScanResultFlags): ScanCase | null {
+  for (const key of SCAN_PRIORITY) if (flags[key]) return key;
+  return null;
+}
+
 /** Elige el sonido más importante del resultado (o null si no hay nada que avisar). */
 export function pickScanSound(flags: ScanResultFlags): SoundKind | null {
-  for (const key of SCAN_PRIORITY) if (flags[key]) return FLAG_TO_SOUND[key];
-  return null;
+  const key = pickScanCase(flags);
+  return key ? FLAG_TO_SOUND[key] : null;
+}
+
+export interface AnnounceOptions {
+  /** Día que se vigila cuando mañana no se opera ("lunes") → "Vence el lunes". */
+  nextDayName?: string | null;
+  /** false = solo sonido. Por defecto todas las pantallas hablan. */
+  voice?: boolean;
+}
+
+/** Frase estándar del caso (con el día real para "siguiente día hábil"). */
+export function scanPhrase(key: ScanCase, opts: AnnounceOptions = {}): string {
+  if (key === "expiresMonday" && opts.nextDayName) return `Vence el ${opts.nextDayName}`;
+  return SCAN_PHRASES[key];
+}
+
+/**
+ * Escáneres: toca UN sonido y dice UNA frase según el caso más importante del
+ * escaneo/lote. Devuelve el caso elegido (o null si no había nada que avisar).
+ */
+export function announceScan(flags: ScanResultFlags, opts: AnnounceOptions = {}): ScanCase | null {
+  const key = pickScanCase(flags);
+  if (!key) return null;
+  playSound(FLAG_TO_SOUND[key]);
+  if (opts.voice !== false) speak(scanPhrase(key, opts));
+  return key;
+}
+
+/** Guardado correcto: sonido + frase (por defecto "Guardado con éxito"). */
+export function announceSaved(text: string = EVENT_PHRASES.saved): void {
+  playSoundAndSpeak("saved", text);
+}
+
+/** Error (al guardar u otro): sonido + frase (por defecto "No se pudo guardar"). */
+export function announceError(text: string = EVENT_PHRASES.saveError): void {
+  playSoundAndSpeak("error", text);
 }
 
 /** Toca UN sonido según el resultado del escaneo/lote. Devuelve cuál eligió. */
@@ -119,13 +204,14 @@ export function playScanResult(flags: ScanResultFlags): SoundKind | null {
 
 /**
  * Para escáneres que solo avisan la lista completa (p. ej. recolecciones del
- * cierre): suena `kind` cada vez que la cantidad CRECE. La primera lectura solo
- * fija la base (al restaurar una captura guardada no suena).
+ * cierre): avisa `flags` (por defecto "Registrado", sonido + voz) cada vez que la
+ * cantidad CRECE. La primera lectura solo fija la base (al restaurar una captura
+ * guardada no suena).
  */
-export function createGrowthBeeper(kind: SoundKind = "ok") {
+export function createGrowthBeeper(flags: ScanResultFlags = { added: true }) {
   let last: number | null = null;
   return (count: number) => {
-    if (last !== null && count > last) playSound(kind);
+    if (last !== null && count > last) announceScan(flags);
     last = count;
   };
 }

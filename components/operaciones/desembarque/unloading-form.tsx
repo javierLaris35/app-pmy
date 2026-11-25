@@ -2,10 +2,11 @@
 
 import { PmyLoader, PmySpinner } from "@/components/ui/pmy-loader";
 import { useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef } from "react";
-import useSWR from "swr";
 import useUnloadingStore from "@/store/unloading.store";
 import { UnidadSelector } from "@/components/selectors/unidad-selector";
-import { initSounds, playSound, speak } from "@/lib/sounds";
+import { announceError, announceSaved, announceScan, initSounds } from "@/lib/sounds";
+import { expirationFlags, expirationToast, summarizeExpirations } from "@/lib/expiration";
+import { useAlertDay } from "@/hooks/use-alert-day";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -32,8 +33,6 @@ import { UnloadingCounters, type UnloadingTab } from "./unloading-capture-sideba
 import { LastReadCard } from "@/components/operaciones/inventory/inventory-capture-sidebar";
 import { InventoryPackageToolbar, useInventoryPackageView } from "@/components/operaciones/inventory/inventory-package-view";
 import { countQuickFilters, findScannedPackage, matchesQuickFilter, type QuickFilterKey } from "@/lib/inventory-quick-filters";
-import { nextAlertDay } from "@/lib/next-operating-day";
-import { getHolidays } from "@/lib/services/holidays/holidays";
 import { moveLegacyUnloadingScanBuffer, unloadingScanKey } from "@/lib/unloading-draft";
 import { apiError } from "@/components/maintenance/shared/confirm-action";
 import { ShortcutsDialog } from "@/components/warehouse/shared/shortcuts-dialog";
@@ -415,8 +414,8 @@ function UnloadingCapture({
     queueMicrotask(() => setSelectedConsolidatedIds(ids));
   }, [setSelectedConsolidatedIds]);
   
-  // Voz del módulo común: va en fila, después del beep, y la frase nueva reemplaza a la anterior.
-  const speakMessage = useCallback((text: string) => speak(text), []);
+  // Día que se vigila además de hoy/mañana (mañana domingo o festivo). Regla común.
+  const alertDay = useAlertDay();
 
   // Los datos de contacto (nombre/dirección/teléfono) NO bloquean "Procesar": el
   // desembarque solo envía los ids de las guías, así que exigirlos detenía la
@@ -547,48 +546,19 @@ function UnloadingCapture({
     return updatedMissing;
   }, []);
 
-  const getDaysUntilExpiration = useCallback((commitDateTime?: string | null) => {
-    if (!commitDateTime) return -1;
-    const commitDate = new Date(commitDateTime);
-    const today = new Date();
-    const todayOnly = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-    const commitOnly = new Date(commitDate.getFullYear(), commitDate.getMonth(), commitDate.getDate());
-    const diffMs = commitOnly.getTime() - todayOnly.getTime();
-    return Math.round(diffMs / (1000 * 60 * 60 * 24));
-  }, []);
-
-  // Sonidos del escáner: módulo común `lib/sounds` (el mismo de inventario, salidas y bodega).
-  const playExpirationSound = useCallback(() => playSound("expiresToday"), []);
-  const playTomorrowExpirationSound = useCallback(() => playSound("expiresTomorrow"), []);
-  // Sobrante (guía escaneada que no estaba en el manifiesto) = no encontrada.
-  const playSurplusSound = useCallback(() => playSound("notFound"), []);
-  // Formato de guía inválido.
-  const playInvalidSnd = useCallback(() => playSound("invalid"), []);
-
   // Prepara el audio y lo desbloquea con el primer gesto (regla de autoplay del navegador).
   useEffect(() => {
     initSounds();
   }, []);
 
-  // Aviso de vencimiento SIN ventana (como inventarios): voz + sonido y la pastilla en "Última
-  // lectura". La ventana vieja nunca se abría (faltaba abrirla) y en inventarios se quitó porque
-  // cortaba el escaneo. Solo llegan guías NUEVAS, así que no se repite el aviso.
+  // Aviso de vencimiento SIN ventana (como inventarios): aviso estándar en pantalla y banderas
+  // para el sonido/frase común. Solo llegan guías NUEVAS, así que no se repite el aviso.
   const handleExpirationCheck = useCallback((newShipments: PackageInfoForUnloading[]) => {
-    const days = newShipments
-      .filter(pkg => pkg.isValid && pkg.commitDateTime)
-      .map(pkg => getDaysUntilExpiration(pkg.commitDateTime));
-    if (days.includes(0)) {
-      speakMessage("Vence hoy");
-      playExpirationSound();
-      return true;
-    }
-    if (days.includes(1)) {
-      speakMessage("Vence mañana");
-      playTomorrowExpirationSound();
-      return true;
-    }
-    return false;
-  }, [getDaysUntilExpiration, speakMessage, playExpirationSound, playTomorrowExpirationSound]);
+    const summary = summarizeExpirations(newShipments as any[], alertDay);
+    const notice = expirationToast(summary, alertDay);
+    if (notice) toast(notice);
+    return expirationFlags(summary);
+  }, [alertDay, toast]);
 
   useEffect(() => {
     const handleOnline = () => setIsOnline(true);
@@ -638,7 +608,8 @@ function UnloadingCapture({
     const validNumbers = trackingNumbers.filter(t => isValidScannedCode(normalizeScannedCode(t)));
     const invalidNumbers = trackingNumbers.filter(t => !isValidScannedCode(normalizeScannedCode(t)));
 
-    if (validNumbers.length === 0) return;
+    // Si solo hay códigos con formato inválido también se sigue: van a sobrantes y suenan.
+    if (validNumbers.length === 0 && invalidNumbers.length === 0) return;
 
     const currentShipments: PackageInfoForUnloading[] = Array.isArray(shipments) ? shipments : [];
     // Clave DHL-aware: una guía ya escaneada puede estar guardada por su
@@ -709,16 +680,7 @@ function UnloadingCapture({
       }
 
       setShipments(updatedShipments);
-      const announcedExpiration = handleExpirationCheck(newShipments);
-
-      // Feedback sonoro "Registrado" al agregar guías válidas, igual que en
-      // Bodega → Entrada (warehouse-scan.ts). Se omite si el aviso de vencimiento
-      // ya habló ("Vence hoy/mañana") para no encimar audios.
-      // Solo guías VÁLIDAS: una no encontrada también llega en newShipments y antes decía
-      // "Registrado" y luego "no se encontró".
-      if (newShipments.some(p => p.isValid) && !announcedExpiration) {
-        speakMessage("Registrado");
-      }
+      const expiration = handleExpirationCheck(newShipments);
 
       // Casa una guía (resultado) contra un item por su IDENTIDAD DE PIEZA
       // (dhlUniqueId/JD si existe; si no, trackingNumber). Antes casaba por
@@ -801,27 +763,31 @@ function UnloadingCapture({
         .filter(code => !validKeySet.has(code));
       const newSurplusItems = allSurplus.filter(s => !prevSurplus.includes(s));
 
-      if (newSurplusItems.length > 0) {
-        speakMessage("La guía no se encontró. Por favor, verifica.");
-        // Sonido diferenciado: formato inválido vs. sobrante (no encontrada en manifiesto).
-        const hasNewInvalid = newSurplusItems.some(s => invalidNumbers.includes(s));
-        try {
-          if (hasNewInvalid) playInvalidSnd();
-          else playSurplusSound();
-        } catch (err) {}
-      }
+      // Un solo sonido + frase por lote con la prioridad común (lib/sounds):
+      // formato inválido > no encontrada (sobrante) > error/sin conexión > vencimientos >
+      // duplicada (misma pieza por otra variante) > registrada.
+      announceScan({
+        ...expiration,
+        invalid: newSurplusItems.some(s => invalidNumbers.includes(s)),
+        notFound: newSurplusItems.some(s => !invalidNumbers.includes(s)),
+        error: failedCodes.length > 0 && isOnline,
+        offline: failedCodes.length > 0 && !isOnline,
+        duplicate: results.length > resultsToAdd.length,
+        added: newShipments.some(p => p.isValid),
+      }, { nextDayName: alertDay?.weekday });
 
       setSurplusTrackings(allSurplus);
       // Sin aviso por cada escaneo: los conteos de la izquierda y "Última lectura" ya lo muestran.
     } catch (error) {
       console.error("Error validating packages:", error);
+      announceScan({ error: true });
       toast({ title: "Error", description: "Hubo un problema al validar los paquetes.", variant: "destructive" });
     } finally {
       setIsValidationPackages(false);
       setTimeout(() => { try { barScannerInputRef.current?.focus(); } catch {} }, 150);
     }
   }, [
-    isLoading, isValidationPackages, selectedSubsidiaryId, safeScannedPackages, shipments, consolidatedValidation, speakMessage, surplusTrackings, updateMissingPackages, isOnline, setShipments, setMissingPackages, setSurplusTrackings, setConsolidatedValidation, handleExpirationCheck, toast, playSurplusSound, playInvalidSnd, selectedConsolidatedIds, setSelectedConsolidatedIds
+    isLoading, isValidationPackages, selectedSubsidiaryId, safeScannedPackages, shipments, consolidatedValidation, surplusTrackings, updateMissingPackages, isOnline, setShipments, setMissingPackages, setSurplusTrackings, setConsolidatedValidation, handleExpirationCheck, toast, alertDay, selectedConsolidatedIds, setSelectedConsolidatedIds
   ]);
 
   const shipmentsArray = useMemo(() => Array.isArray(shipments) ? shipments : [], [shipments]);
@@ -959,8 +925,7 @@ function UnloadingCapture({
   }, [consolidatedValidation, updateMissingPackages, setShipments, setScannedPackages, setSurplusTrackings, setConsolidatedValidation, setMissingPackages]);
 
   // ── Vista: búsqueda, paquetería/ciudad/orden (como inventarios) y conteos que filtran ──
-  const { data: holidays } = useSWR("holidays", () => getHolidays(), { revalidateOnFocus: false });
-  const alertDay = useMemo(() => nextAlertDay(new Date(), holidays ?? []), [holidays]);
+  // (alertDay: useAlertDay arriba, regla común de vencimientos)
 
   const [listTab, setListTab] = useState<UnloadingTab>("valid");
   const [quickFilter, setQuickFilter] = useState<QuickFilterKey | null>(null);
@@ -1150,6 +1115,7 @@ function UnloadingCapture({
       };
       saved = await saveUnloading(data);
     } catch (error) {
+      announceError();
       toast({ title: "No se guardó el desembarque", description: apiError(error, "Revisa tu conexión e intenta de nuevo."), variant: "destructive" });
       processingRef.current = false;
       setIsLoading(false);
@@ -1163,6 +1129,7 @@ function UnloadingCapture({
       emailOk = false;
     }
 
+    announceSaved();
     clearAllStorage(true);
     const skipped = saved.skippedFinal ?? [];
     const registered = validList.length - skipped.length;

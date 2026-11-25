@@ -36,7 +36,8 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/components/ui/use-toast";
 import { ScanInput, ScanInputHandle } from "@/components/scanner/scan-input";
-import { countLines, createGrowthBeeper, playScanResult, playSound } from "@/lib/sounds";
+import { announceError, announceSaved, announceScan, countLines, createGrowthBeeper } from "@/lib/sounds";
+import { announcePackages } from "@/lib/scan-announce";
 import { clearScanBuffer } from "@/components/scanner/use-scan-buffer";
 import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible";
 import { Separator } from "@/components/ui/separator";
@@ -518,7 +519,7 @@ export default function ClosePackageDispatchWizard({
   };
 
   // Recolecciones: el escáner solo avisa la lista completa; suena "registrada" cuando crece.
-  const collectionsBeep = useMemo(() => createGrowthBeeper("ok"), []);
+  const collectionsBeep = useMemo(() => createGrowthBeeper(), []);
   const onCollectionsChange = useCallback((raw: string) => {
     collectionsBeep(countLines(raw));
     setCollectionsRaw(raw);
@@ -534,6 +535,8 @@ export default function ClosePackageDispatchWizard({
       .filter((t) => t.length > 0 && !noVanPackages.some(pkg => pkg.trackingNumber === t));
 
     if (trackings.length === 0) {
+      // Todo lo capturado ya estaba en la lista.
+      announceScan({ duplicate: true });
       setNoVanInput("");
       return;
     }
@@ -546,7 +549,7 @@ export default function ClosePackageDispatchWizard({
 
       const validResults = results.filter((r) => r.isValid);
       const invalidCount = results.length - validResults.length;
-      playScanResult({ notFound: invalidCount > 0, added: validResults.length > 0 });
+      announcePackages(results, { alertDay: null });
 
       if (validResults.length > 0) {
         setNoVanPackages((prev) => [...prev, ...validResults]);
@@ -566,7 +569,7 @@ export default function ClosePackageDispatchWizard({
         });
       }
     } catch (error) {
-      playSound("error");
+      announceScan({ error: true });
       toast({
         title: "Error de conexión",
         description: "No se pudo comunicar con el servidor para validar.",
@@ -648,7 +651,7 @@ export default function ClosePackageDispatchWizard({
         ? await saveGroup(closeIds, (({ packageDispatch, ...rest }) => rest)(closurePackageDispatch)).then((r) => ({ ...closurePackageDispatch, id: r.closures[0]?.id }))
         : await save(closurePackageDispatch);
 
-      playSound("saved");
+      announceSaved();
       toast({ title: "Cierre exitoso", description: isGroup ? `Se cerraron ${closeIds.length} rutas juntas.` : "La ruta se ha cerrado correctamente." });
       // Limpieza del estado en memoria del escáner montado (si lo está en este paso).
       collectionsScanRef.current?.clear();
@@ -663,7 +666,7 @@ export default function ClosePackageDispatchWizard({
       await handleSendEmail(savedClosure);
       onSuccess();
     } catch (error) {
-      playSound("error");
+      announceError();
       toast({ title: "Error", description: "No se pudo procesar el cierre de ruta.", variant: "destructive" });
     } finally {
       setIsSubmitting(false);

@@ -4,6 +4,8 @@ import { useState, useEffect, useCallback, useMemo } from "react"
 import type { Dispatch, SetStateAction } from "react"
 
 import { playSound, speak, type SoundKind } from "@/lib/sounds"
+import { useAlertDay } from "@/hooks/use-alert-day"
+import type { AlertDay } from "@/lib/next-operating-day"
 import { useAuthStore } from "@/store/auth.store"
 import { useSubsidiaries } from "@/hooks/services/subsidiaries/use-subsidiaries"
 
@@ -71,6 +73,8 @@ export interface UseWarehouseSession {
   // voz
   /** Beep del evento (opcional) y después la voz. Nunca lanza. */
   safeSpeak: (t: string, sound?: SoundKind) => void
+  /** Día que se vigila cuando mañana no se opera (regla común de vencimientos). */
+  alertDay: AlertDay | null
 }
 
 // ============================================================================
@@ -105,6 +109,7 @@ export function useWarehouseSession({
     if (sound) playSound(sound)
     speak(text)
   }, [])
+  const alertDay = useAlertDay()
 
   const [isClient, setIsClient] = useState(false)
 
@@ -229,5 +234,6 @@ export function useWarehouseSession({
     isSubmitting,
     runSubmit,
     safeSpeak,
+    alertDay,
   }
 }

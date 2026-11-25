@@ -19,7 +19,8 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { useToast } from "@/components/ui/use-toast"
-import { countLines, createGrowthBeeper, playScanResult, playSound } from "@/lib/sounds"
+import { announceError, announceSaved, announceScan, countLines, createGrowthBeeper } from "@/lib/sounds"
+import { announcePackages } from "@/lib/scan-announce"
 import { clearScanBuffer } from "@/components/scanner/use-scan-buffer"
 import { apiError } from "@/components/maintenance/shared/confirm-action"
 import { ClosureDoctorPanel } from "@/components/package-dispatch/closure-doctor-panel"
@@ -263,7 +264,7 @@ export function RouteClosureScreen({ dispatchId, dispatchIds }: { dispatchId: st
     setDhlCodes((prev) => Object.fromEntries([...dhlVms.map((p) => [p.id, prev[p.id] ?? "OK"])]))
 
   // Recolecciones: el escáner solo avisa la lista completa; suena "registrada" cuando crece.
-  const collectionsBeep = useMemo(() => createGrowthBeeper("ok"), [])
+  const collectionsBeep = useMemo(() => createGrowthBeeper(), [])
   const onCollectionsChange = useCallback((raw: string) => {
     collectionsBeep(countLines(raw))
     setCollectionsRaw(raw)
@@ -271,12 +272,16 @@ export function RouteClosureScreen({ dispatchId, dispatchIds }: { dispatchId: st
 
   const addNoVan = async () => {
     const trackings = splitLines(noVanInput).filter((t) => !noVanPackages.some((p) => p.trackingNumber === t))
-    if (!trackings.length) return setNoVanInput("")
+    if (!trackings.length) {
+      // Todo lo capturado ya estaba en la lista.
+      if (splitLines(noVanInput).length) announceScan({ duplicate: true })
+      return setNoVanInput("")
+    }
     setIsValidatingNoVan(true)
     try {
       const results = await validateTrackinNumberNoVan(trackings)
       const valid = results.filter((r) => r.isValid)
-      playScanResult({ notFound: results.length > valid.length, added: valid.length > 0 })
+      announcePackages(results, { alertDay: null })
       if (valid.length) {
         setNoVanPackages((prev) => [...prev, ...valid])
         setNoVanInput("")
@@ -286,7 +291,7 @@ export function RouteClosureScreen({ dispatchId, dispatchIds }: { dispatchId: st
         toast({ title: "Guías no válidas", description: `${results.length - valid.length} guía(s) no se pudieron validar.`, variant: "destructive" })
       }
     } catch (e) {
-      playSound("error")
+      announceScan({ error: true })
       toast({ title: "No se pudieron validar las guías", description: apiError(e, "Revisa tu conexión e intenta de nuevo."), variant: "destructive" })
     } finally {
       setIsValidatingNoVan(false)
@@ -384,7 +389,7 @@ export function RouteClosureScreen({ dispatchId, dispatchIds }: { dispatchId: st
         : await save(payload)
       clearScanBuffer(COLLECTIONS_SCAN_KEY)
       clearScanBuffer(NOVAN_SCAN_KEY)
-      playSound("saved")
+      announceSaved()
       toast({ title: isGroup ? `${closeIds.length} rutas cerradas` : "Ruta cerrada", description: "El cierre se guardó con sus cambios." })
 
       // Documentos del correo (igual que el diálogo), con los estatus ya corregidos.
@@ -407,7 +412,7 @@ export function RouteClosureScreen({ dispatchId, dispatchIds }: { dispatchId: st
       }
       router.push("/operaciones/salidas-a-ruta")
     } catch (e) {
-      playSound("error")
+      announceError()
       toast({ title: "No se pudo cerrar la ruta", description: apiError(e, "Intenta de nuevo."), variant: "destructive" })
     } finally {
       setSubmitting(false)

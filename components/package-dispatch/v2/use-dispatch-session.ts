@@ -5,7 +5,10 @@ import { DispatchFormData, DispatchSortMode, Driver, PackageDispatch, PackageInf
 import { savePackageDispatch, uploadPDFile, validateTrackingNumber, validateTrackingsList } from "@/lib/services/package-dispatchs";
 import { daysUntilCommit } from "@/components/shared/package-list-item";
 import { normalizeScannedCode, isValidScannedCode } from "@/lib/tracking/normalize-scan";
-import { playScanResult, playSound } from "@/lib/sounds";
+import { announceError, announceSaved, announceScan } from "@/lib/sounds";
+import { announcePackages } from "@/lib/scan-announce";
+import { useAlertDay } from "@/hooks/use-alert-day";
+import { useToast } from "@/components/ui/use-toast";
 import type { ScanResolution } from "@/components/scanner/scan-input";
 
 /**
@@ -136,6 +139,9 @@ export function useDispatchSession(subsidiaryId: string | null, subsidiaryName: 
   const [rawTrackings, setRawTrackings] = usePersisted<string>(KEYS.raw, "");
 
   const [validating, setValidating] = useState(false);
+  // Regla común de vencimientos y aviso en pantalla.
+  const alertDay = useAlertDay();
+  const { toast } = useToast();
   const [lastScans, setLastScans] = useState<LastScan[]>([]);
   const [process, setProcess] = useState<ProcessState>(IDLE_PROCESS);
   const [isOnline, setIsOnline] = useState(true);
@@ -166,16 +172,9 @@ export function useDispatchSession(subsidiaryId: string | null, subsidiaryName: 
   }, []);
 
   const feedback = useCallback((results: PackageInfo[], hadMalformed = false) => {
-    const valid = results.filter((r) => r.isValid);
-    // Un solo sonido por escaneo/lote, con la prioridad común de lib/sounds.
-    playScanResult({
-      invalid: hadMalformed,
-      notFound: results.some((r) => !r.isValid && !r.isOffline),
-      expiresToday: valid.some((r) => daysUntilCommit(r.commitDateTime) === 0),
-      expiresTomorrow: valid.some((r) => daysUntilCommit(r.commitDateTime) === 1),
-      added: valid.length > 0,
-    });
-  }, []);
+    // Un solo sonido + frase por escaneo/lote, con la prioridad común de lib/sounds.
+    announcePackages(results, { alertDay, notify: toast, extra: hadMalformed ? { invalid: true } : undefined });
+  }, [alertDay, toast]);
 
   const mergeResults = useCallback(
     (results: PackageInfo[]) => {
@@ -199,6 +198,10 @@ export function useDispatchSession(subsidiaryId: string | null, subsidiaryName: 
   const handleScan = useCallback(
     async (code: string, current: PackageInfo[]): Promise<ScanResolution> => {
       if (!subsidiaryId) return { action: "reject", message: "Selecciona una sucursal primero" };
+      if (!isValidScannedCode(normalizeScannedCode(code))) {
+        announceScan({ invalid: true });
+        return { action: "reject", message: `Formato de guía inválido: ${code}` };
+      }
       let info: PackageInfo;
       try {
         info = await validateTrackingNumber(code, subsidiaryId);
@@ -214,12 +217,12 @@ export function useDispatchSession(subsidiaryId: string | null, subsidiaryName: 
       }
       const id = pieceId(info);
       if (current.some((p) => pieceId(p) === id) || packagesRef.current.some((p) => pieceId(p) === id)) {
-        playSound("duplicate");
+        announceScan({ duplicate: true });
         return { action: "reject", message: `La guía ${id} ya está en la salida.` };
       }
       setPackages((prev) => (prev.some((p) => pieceId(p) === id) ? prev : [...prev, info]));
       pushLast(info);
-      if (!info.isOffline) feedback([info]);
+      feedback([info]);
       return { action: "add", package: info };
     },
     [subsidiaryId, setPackages, pushLast, feedback],
@@ -438,7 +441,7 @@ export function useDispatchSession(subsidiaryId: string | null, subsidiaryName: 
       };
       dispatch = await savePackageDispatch(data);
     } catch {
-      playSound("error");
+      announceError();
       setProcess((p) => ({
         ...p,
         steps: { ...p.steps, save: "error" },
@@ -448,7 +451,7 @@ export function useDispatchSession(subsidiaryId: string | null, subsidiaryName: 
     }
     // La salida YA existe: se limpia la captura para que no se procese dos veces.
     setProcess((p) => ({ ...p, dispatch, steps: { ...p.steps, save: "done" } }));
-    playSound("saved");
+    announceSaved();
     clearAll();
 
     try {

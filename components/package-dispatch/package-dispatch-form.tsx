@@ -34,9 +34,11 @@ import { OperationHeader } from "@/components/shared/operation-header";
 import { StatBar } from "@/components/shared/stat-bar";
 import { PackagesPanelHeader } from "@/components/shared/packages-panel-header";
 import { PackageFilters } from "@/components/shared/package-filters";
-import { PackageListItem, daysUntilCommit } from "@/components/shared/package-list-item";
+import { PackageListItem } from "@/components/shared/package-list-item";
 import { TransferPackageDialog } from "@/components/shared/transfer-package-dialog";
-import { initSounds, playScanResult, playSound } from "@/lib/sounds";
+import { announceError, announceSaved, announceScan, initSounds } from "@/lib/sounds";
+import { announcePackages } from "@/lib/scan-announce";
+import { useAlertDay } from "@/hooks/use-alert-day";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AppLayout } from "@/components/app-layout";
 import { getRoutesBySucursalId } from "@/lib/services/routes";
@@ -205,6 +207,8 @@ const PackageDispatchForm: React.FC<Props> = ({
 
   const user = useAuthStore((s) => s.user);
   const { toast } = useToast();
+  // Regla común de vencimientos (hoy / mañana / siguiente día hábil).
+  const alertDay = useAlertDay();
 
   // Ref al escáner para poder limpiar su buffer persistido tras un éxito.
   const scanInputRef = useRef<ScanInputHandle>(null);
@@ -309,6 +313,10 @@ const PackageDispatchForm: React.FC<Props> = ({
     if (!selectedSubsidiaryId) {
       return { action: "reject", message: "Selecciona una sucursal primero" };
     }
+    if (!isValidScannedCode(normalizeScannedCode(code))) {
+      announceScan({ invalid: true });
+      return { action: "reject", message: `Formato de guía inválido: ${code}` };
+    }
 
     let info: PackageInfo;
     try {
@@ -328,25 +336,18 @@ const PackageDispatchForm: React.FC<Props> = ({
     const rId = (info as any).dhlUniqueId || info.trackingNumber;
     const already = (arr: PackageInfo[]) => arr.some((p) => ((p as any).dhlUniqueId || p.trackingNumber) === rId);
     if (already(current) || already(packagesRef.current)) {
-      playSound("duplicate");
+      announceScan({ duplicate: true });
       return { action: "reject", message: `La guía ${rId} ya fue escaneada.` };
     }
 
     // Fuente visible de verdad: el estado del form.
     setPackages((prev) => (already(prev) ? prev : [...prev, info]));
 
-    // Feedback sonoro por guía (mismo criterio que el flujo por lote).
-    if (!info.isOffline) {
-      playScanResult({
-        notFound: !info.isValid,
-        expiresToday: info.isValid && daysUntilCommit(info.commitDateTime) === 0,
-        expiresTomorrow: info.isValid && daysUntilCommit(info.commitDateTime) === 1,
-        added: info.isValid,
-      });
-    }
+    // Sonido + frase estándar por guía (mismo criterio que el flujo por lote).
+    announcePackages([info], { alertDay, notify: toast });
 
     return { action: "add", package: info };
-  }, [selectedSubsidiaryId, setPackages]);
+  }, [selectedSubsidiaryId, setPackages, alertDay, toast]);
 
   const handleValidatePackages = async () => {
     // 1. Limpiar input inmediatamente
@@ -375,6 +376,7 @@ const PackageDispatchForm: React.FC<Props> = ({
 
     if (validNumbers.length === 0) {
       setInvalidNumbers(Array.from(new Set(invalids)));
+      if (invalids.length > 0) announceScan({ invalid: true });
       return;
     }
 
@@ -429,15 +431,8 @@ const PackageDispatchForm: React.FC<Props> = ({
     setProgress(0);
     setIsLoading(false);
 
-    // Un solo sonido por lote (lib/sounds): antes vencimiento + inválida sonaban encimados.
-    const validResults = results.filter(r => r.isValid);
-    playScanResult({
-      invalid: invalids.length > 0,
-      notFound: results.some(r => !r.isValid),
-      expiresToday: validResults.some(r => daysUntilCommit(r.commitDateTime) === 0),
-      expiresTomorrow: validResults.some(r => daysUntilCommit(r.commitDateTime) === 1),
-      added: validResults.length > 0,
-    });
+    // Un solo sonido + frase por lote (lib/sounds): antes vencimiento + inválida sonaban encimados.
+    announcePackages(results, { alertDay, notify: toast, extra: { invalid: invalids.length > 0 } });
 
     toast({
       title: "Validación completada",
@@ -476,19 +471,14 @@ const PackageDispatchForm: React.FC<Props> = ({
     });
 
     const valid = results.filter((r) => r.isValid);
-    playScanResult({
-      notFound: results.some((r) => !r.isValid),
-      expiresToday: valid.some((r) => daysUntilCommit(r.commitDateTime) === 0),
-      expiresTomorrow: valid.some((r) => daysUntilCommit(r.commitDateTime) === 1),
-      added: valid.length > 0,
-    });
+    announcePackages(results, { alertDay, notify: toast });
 
     const invalidCount = results.length - valid.length;
     toast({
       title: `Se agregaron ${added} paquetes sugeridos`,
       description: invalidCount > 0 ? `${invalidCount} no pasaron la validación; revísalos en "Inválidos".` : undefined,
     });
-  }, [selectedSubsidiaryId, setPackages, toast]);
+  }, [selectedSubsidiaryId, setPackages, toast, alertDay]);
 
   // Panel de sugeridos: el usuario lo puede ocultar (se recuerda en este equipo).
   const [suggestedHidden, setSuggestedHidden] = useLocalStorage<boolean>("dispatch_suggested_hidden", false);
@@ -665,7 +655,7 @@ const PackageDispatchForm: React.FC<Props> = ({
       // Limpiar storage después de éxito
       clearAllStorage();
 
-      playSound("saved");
+      announceSaved();
       toast({
         title: "Salida procesada exitosamente",
         description: `Se procesaron ${validPackages.length} paquetes para salida y se subió el PDF.`,
@@ -674,7 +664,7 @@ const PackageDispatchForm: React.FC<Props> = ({
       onSuccess();
     } catch (error) {
       console.error("Error in handleDispatch:", error);
-      playSound("error");
+      announceError();
       toast({
         title: "Error al procesar salida",
         description: "Hubo un problema al procesar la salida de paquetes.",

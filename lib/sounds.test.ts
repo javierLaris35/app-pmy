@@ -136,6 +136,29 @@ describe("pickScanSound (prioridad)", () => {
     expect(pickScanSound({ added: true })).toBe("ok");
     expect(pickScanSound({})).toBeNull();
   });
+
+  it("error / sin conexión ganan a vencimientos; advertencia gana a registrada", async () => {
+    const { pickScanSound, pickScanCase } = await loadModule();
+    expect(pickScanCase({ error: true, expiresToday: true })).toBe("error");
+    expect(pickScanCase({ offline: true, added: true })).toBe("offline");
+    expect(pickScanSound({ offline: true })).toBe("error");
+    expect(pickScanCase({ expiresTomorrow: true, warning: true })).toBe("expiresTomorrow");
+    expect(pickScanSound({ warning: true, added: true })).toBe("warning");
+    expect(pickScanCase({ warning: true, duplicate: true })).toBe("warning");
+  });
+});
+
+describe("frases estándar", () => {
+  it("cada caso tiene su frase y el siguiente día hábil dice el día real", async () => {
+    const { SCAN_PRIORITY, SCAN_PHRASES, scanPhrase } = await loadModule();
+    for (const k of SCAN_PRIORITY) expect(SCAN_PHRASES[k]).toBeTruthy();
+    expect(scanPhrase("expiresToday")).toBe("Vence hoy");
+    expect(scanPhrase("expiresTomorrow")).toBe("Vence mañana");
+    expect(scanPhrase("expiresMonday", { nextDayName: "lunes" })).toBe("Vence el lunes");
+    expect(scanPhrase("expiresMonday")).toBe("Vence el siguiente día hábil");
+    expect(scanPhrase("duplicate")).toBe("Duplicada");
+    expect(scanPhrase("added")).toBe("Registrado");
+  });
 });
 
 describe("sin navegador", () => {
@@ -215,7 +238,7 @@ describe("motor de audio", () => {
   it("createGrowthBeeper suena solo cuando la lista crece (no al restaurar)", async () => {
     const m = await loadModule();
     fire("keydown");
-    const beep = m.createGrowthBeeper("ok");
+    const beep = m.createGrowthBeeper();
     beep(m.countLines("A\nB\n\n")); // base restaurada: 2, sin sonido
     expect(contexts[0].oscillators).toHaveLength(0);
     beep(3);
@@ -238,6 +261,46 @@ describe("motor de audio", () => {
 
 describe("voz", () => {
   beforeEach(() => installBrowser());
+
+  it("announceScan toca UN sonido y dice UNA frase (la del caso más importante)", async () => {
+    const m = await loadModule();
+    fire("keydown");
+    const key = m.announceScan({ added: true, expiresMonday: true, duplicate: true }, { nextDayName: "martes" });
+    expect(key).toBe("expiresMonday");
+    expect(contexts[0].oscillators).toHaveLength(m.SOUND_TONES.expiresMonday.length);
+    vi.advanceTimersByTime(m.soundDurationMs("expiresMonday") + 5);
+    expect(synth.speak).toHaveBeenCalledTimes(1);
+    expect(synth.speak.mock.calls[0][0].text).toBe("Vence el martes");
+  });
+
+  it("announceScan con voice:false solo suena", async () => {
+    const m = await loadModule();
+    fire("keydown");
+    m.announceScan({ notFound: true }, { voice: false });
+    vi.advanceTimersByTime(1000);
+    expect(contexts[0].oscillators.length).toBeGreaterThan(0);
+    expect(synth.speak).not.toHaveBeenCalled();
+  });
+
+  it("sin nada que avisar no suena ni habla", async () => {
+    const m = await loadModule();
+    fire("keydown");
+    expect(m.announceScan({})).toBeNull();
+    vi.advanceTimersByTime(1000);
+    expect(contexts[0].oscillators).toHaveLength(0);
+    expect(synth.speak).not.toHaveBeenCalled();
+  });
+
+  it("guardado y error dicen la frase estándar", async () => {
+    const m = await loadModule();
+    fire("keydown");
+    m.announceSaved();
+    vi.advanceTimersByTime(1000);
+    expect(synth.speak.mock.calls.at(-1)![0].text).toBe("Guardado con éxito");
+    m.announceError();
+    vi.advanceTimersByTime(1000);
+    expect(synth.speak.mock.calls.at(-1)![0].text).toBe("No se pudo guardar");
+  });
 
   it("habla en español de México con la voz estándar", async () => {
     const m = await loadModule();

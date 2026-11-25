@@ -1,6 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { announceError, announceSaved, announceScan } from "@/lib/sounds"
 import {
   AlertTriangle,
   ArrowRightLeft,
@@ -162,8 +163,9 @@ export default function OutboundPackage() {
         warehouseId: s.effectiveWarehouseId,
         context: "outbound",
         speak: s.safeSpeak,
+        alertDay: s.alertDay,
       }),
-    [s.effectiveWarehouseId, s.safeSpeak],
+    [s.effectiveWarehouseId, s.safeSpeak, s.alertDay],
   )
 
   // Mismo resolvedor, pero las guías que no entran quedan listadas con su motivo.
@@ -214,13 +216,13 @@ export default function OutboundPackage() {
 
     if (master && (master.pieces?.includes(piece) || master.existingPieces?.includes(piece))) {
       setRemittance((d) => ({ ...d, error: `Pieza duplicada o ya registrada: ${piece}` }))
-      s.safeSpeak("Pieza duplicada", "duplicate")
+      announceScan({ duplicate: true })
       setTimeout(() => pieceInputRef.current?.select(), 50)
       return
     }
 
     scanRef.current?.attachPieces(remittance.masterTracking, [piece])
-    s.safeSpeak("Pieza agregada", "ok")
+    announceScan({ added: true })
     setRemittance((d) => ({ ...d, error: null, pieceInput: "" }))
     setTimeout(() => pieceInputRef.current?.focus(), 50)
   }, [remittance.pieceInput, remittance.masterTracking, packages, s.safeSpeak])
@@ -376,13 +378,13 @@ export default function OutboundPackage() {
     if (destinationError) {
       setShowDestinationError(true)
       toast({ title: "Falta la sucursal destino", description: destinationError, variant: "destructive" })
-      s.safeSpeak("Selecciona la sucursal destino", "notFound")
+      announceError("Selecciona la sucursal destino")
       return
     }
     if (isReadyToFinish) {
       s.toggleModal("signatures", true)
     } else {
-      s.safeSpeak("Faltan datos para finalizar", "notFound")
+      announceError("Faltan datos para finalizar")
     }
   }
 
@@ -440,7 +442,7 @@ export default function OutboundPackage() {
     s.runSubmit(async () => {
       try {
         const result = await saveWarehouseOutbound(buildOutboundPayload())
-        s.safeSpeak("Salida guardada con éxito", "saved")
+        announceSaved()
 
         // Auto-descarga de los MISMOS archivos que el correo (generados por el
         // backend). Si la descarga falla, no bloquea: se pueden regenerar desde
@@ -470,7 +472,7 @@ export default function OutboundPackage() {
           description: apiError(error, "No se pudo guardar la salida de bodega"),
           variant: "destructive",
         })
-        s.safeSpeak("Error al guardar en el servidor", "error")
+        announceError()
       }
     })
   }

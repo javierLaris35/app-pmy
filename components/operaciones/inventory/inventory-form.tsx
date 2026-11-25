@@ -48,16 +48,15 @@ import { LastReadCard, QuickCounters } from "./inventory-capture-sidebar";
 import { Input } from "@/components/ui/input";
 import { countQuickFilters, findScannedPackage, matchesQuickFilter, type QuickFilterKey } from "@/lib/inventory-quick-filters";
 import { TransferPackageDialog } from "@/components/shared/transfer-package-dialog";
-import { initSounds, playScanResult, playSound, type ScanResultFlags } from "@/lib/sounds";
+import { announceError, announceSaved, announceScan, initSounds, type ScanResultFlags } from "@/lib/sounds";
+import { expirationFlags, expirationToast, summarizeExpirations } from "@/lib/expiration";
+import { isValidScannedCode, normalizeScannedCode } from "@/lib/tracking/normalize-scan";
+import { useAlertDay } from "@/hooks/use-alert-day";
 import { CatalogSelect } from "@/components/shared/catalog-select";
 import { downloadBlob, inventoryFileBase } from "@/lib/inventory-files";
 import { buildInventoryFiles } from "@/lib/services/inventory/inventory-email";
 import { apiError } from "@/components/maintenance/shared/confirm-action";
-import { capitalizeDay, isDueOn, nextAlertDay } from "@/lib/next-operating-day";
-import { noDueMark } from "@/lib/inventory-excel-rules";
-import { getHolidays } from "@/lib/services/holidays/holidays";
 import { ShortcutsDialog } from "@/components/warehouse/shared/shortcuts-dialog";
-import useSWR from "swr";
 import { adoptLegacyInventoryDraft, clearInventoryDraft, inventoryDraftKeys } from "@/lib/inventory-draft";
 
 // Hook useLocalStorage
@@ -151,60 +150,27 @@ export default function InventoryForm({ subsidiaryId, subsidiaryName, onSaved, o
   const selectedSubsidiaryId = subsidiaryId || null;
   const selectedSubsidiaryName = subsidiaryName || null;
 
-  // Funciones de utilidad (Sonidos, expiraciones, etc.)
-  const getDaysUntilExpiration = useCallback((commitDateTime?: string | null) => {
-    if (!commitDateTime) return -1;
-    const commitDate = new Date(commitDateTime);
-    const today = new Date();
-    const todayOnly = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-    const commitOnly = new Date(commitDate.getFullYear(), commitDate.getMonth(), commitDate.getDate());
-    const diffMs = commitOnly.getTime() - todayOnly.getTime();
-    return Math.round(diffMs / (1000 * 60 * 60 * 24));
-  }, []);
-
-
   // Días sin operación (domingo y festivos de Configuración): si mañana no se opera, se vigila
-  // lo que vence el siguiente día que sí. Sin festivos cargados, igual cubre el domingo.
-  const { data: holidays } = useSWR("holidays", () => getHolidays(), { revalidateOnFocus: false });
-  const alertDay = useMemo(() => nextAlertDay(new Date(), holidays ?? []), [holidays]);
+  // lo que vence el siguiente día que sí. Regla común: lib/expiration + useAlertDay.
+  const alertDay = useAlertDay();
 
   // Aviso de vencimiento SIN ventana: la ventana bloqueante se quitó en ene-2026 porque
   // cortaba el escaneo. Antes, además, la lista de "mañana" sobrescribía la de "hoy".
-  // Devuelve qué vencimientos hubo; el sonido lo elige playScanResult junto con
+  // Devuelve qué vencimientos hubo; el sonido y la frase los elige announceScan junto con
   // el resto del lote (suena solo uno, por prioridad).
   const handleExpirationCheck = useCallback((newPackages: PackageInfo[]): ScanResultFlags => {
-    const today: string[] = [];
-    const tomorrow: string[] = [];
-    const monday: string[] = []; // si mañana no se opera: lo que vence el siguiente día que sí
-    newPackages.forEach(pkg => {
-      // Ya entregado o devuelto a FedEx: sin aviso ni sonido de vencimiento.
-      if (!pkg.isValid || !pkg.commitDateTime || noDueMark(pkg.status) || shownExpiringPackages.has(pkg.trackingNumber)) return;
-      const days = getDaysUntilExpiration(pkg.commitDateTime);
-      if (days === 0) today.push(pkg.dhlUniqueId || pkg.trackingNumber);
-      else if (days === 1) tomorrow.push(pkg.dhlUniqueId || pkg.trackingNumber);
-      else if (isDueOn(pkg.commitDateTime, alertDay)) monday.push(pkg.dhlUniqueId || pkg.trackingNumber);
-    });
-    if (today.length === 0 && tomorrow.length === 0 && monday.length === 0) return {};
-    toast({
-      title: today.length > 0
-        ? `Vence hoy: ${today.length} guía(s)`
-        : tomorrow.length > 0
-          ? `Vence mañana: ${tomorrow.length} guía(s)`
-          : `Vence el ${alertDay?.weekday ?? "siguiente día"}: ${monday.length} guía(s)`,
-      description: [
-        today.length > 0 ? `Hoy: ${today.join(", ")}` : "",
-        tomorrow.length > 0 ? `Mañana: ${tomorrow.join(", ")}` : "",
-        monday.length > 0 ? `${capitalizeDay(alertDay?.weekday ?? "siguiente")}: ${monday.join(", ")}` : "",
-      ].filter(Boolean).join(" · "),
-      variant: today.length > 0 ? "destructive" : undefined,
-    });
-
-    const keys = newPackages
-      .filter(p => p.commitDateTime && ([0, 1].includes(getDaysUntilExpiration(p.commitDateTime)) || isDueOn(p.commitDateTime, alertDay)))
+    const fresh = newPackages.filter(pkg => !shownExpiringPackages.has(pkg.trackingNumber));
+    const summary = summarizeExpirations(fresh, alertDay);
+    const notice = expirationToast(summary, alertDay);
+    if (!notice) return {};
+    toast(notice);
+    const shown = [...summary.today, ...summary.tomorrow, ...summary.nextOpDay];
+    const keys = fresh
+      .filter(p => shown.includes(p.dhlUniqueId || p.trackingNumber))
       .map(p => p.trackingNumber);
     setShownExpiringPackages(prev => new Set([...prev, ...keys]));
-    return { expiresToday: today.length > 0, expiresTomorrow: tomorrow.length > 0, expiresMonday: monday.length > 0 };
-  }, [getDaysUntilExpiration, shownExpiringPackages, toast, alertDay]);
+    return expirationFlags(summary);
+  }, [shownExpiringPackages, toast, alertDay]);
 
   // Prepara el feedback sonoro y enlaza el desbloqueo por gesto (autoplay policy).
   useEffect(() => {
@@ -303,8 +269,13 @@ export default function InventoryForm({ subsidiaryId, subsidiaryName, onSaved, o
       return true;
     });
 
-    const validNumbers = uniqueScanned.filter((tn) => /^[A-Za-z0-9]{8,35}$/.test(tn));
-    const invalidNumbers = uniqueScanned.filter((tn) => !/^[A-Za-z0-9]{8,35}$/.test(tn));
+    // Misma regla de formato que todos los escáneres (FedEx / DHL).
+    const isGoodFormat = (tn: string) => isValidScannedCode(normalizeScannedCode(tn));
+    const validNumbers = uniqueScanned.filter(isGoodFormat);
+    const invalidNumbers = uniqueScanned.filter((tn) => !isGoodFormat(tn));
+    // Solo los inválidos NUEVOS avisan (antes uno viejo en la lista sonaba en cada escaneo).
+    const knownCodes = new Set(packages.map(p => (p.trackingNumber || "").trim().toUpperCase()));
+    const newInvalidNumbers = invalidNumbers.filter(tn => !knownCodes.has(tn.trim().toUpperCase()));
 
     if (validNumbers.length === 0 && invalidNumbers.length === 0) {
       toast({ title: "Error", description: "No se ingresaron números.", variant: "destructive" });
@@ -388,13 +359,13 @@ export default function InventoryForm({ subsidiaryId, subsidiaryName, onSaved, o
 
       const expiration = handleExpirationCheck(newlyValidated);
 
-      // Un solo sonido por lote (lib/sounds): inválida > no encontrada > vencimientos > registrada.
-      playScanResult({
+      // Un solo sonido + frase por lote (lib/sounds): inválida > no encontrada > vencimientos > registrada.
+      announceScan({
         ...expiration,
-        invalid: invalidNumbers.length > 0,
+        invalid: newInvalidNumbers.length > 0,
         notFound: newlyValidated.some(p => !p.isValid),
         added: newlyValidated.some(p => p.isValid),
-      });
+      }, { nextDayName: alertDay?.weekday });
     } catch (error) {
       console.error("Error validating packages:", error);
       if (!isOnline || !navigator.onLine) {
@@ -413,12 +384,14 @@ export default function InventoryForm({ subsidiaryId, subsidiaryName, onSaved, o
           ...prev.filter(p => !pendingCodes.has((p.trackingNumber || "").trim().toUpperCase())),
           ...offlinePackages,
         ]);
+        announceScan({ offline: true });
 
         toast({
           title: "Sin conexión",
           description: "Las guías quedan guardadas en este navegador y se validan solas al volver internet.",
         });
       } else {
+        announceScan({ error: true });
         toast({ title: "Error", description: "Hubo un problema al validar los paquetes.", variant: "destructive" });
       }
     } finally {
@@ -637,7 +610,7 @@ export default function InventoryForm({ subsidiaryId, subsidiaryName, onSaved, o
       saved = await saveInventory(payload);
     } catch (error) {
       console.error("saveInventory error", error);
-      playSound("error");
+      announceError();
       // El backend explica en llano qué pasó (p. ej. "Estas guías son de otra sucursal: …").
       toast({ title: "No se guardó el inventario", description: apiError(error, "No se pudo guardar el inventario"), variant: "destructive" });
       setIsLoading(false);
@@ -645,7 +618,7 @@ export default function InventoryForm({ subsidiaryId, subsidiaryName, onSaved, o
     }
 
     // Ya quedó guardado: si falla el correo se avisa, pero la captura no se pierde.
-    playSound("saved");
+    announceSaved();
     const sent = await handleSendEmail({ ...saved, subsidiary: saved.subsidiary ?? subsidiary, rejectedTrackings });
     if (sent) {
       toast({ title: "Inventario guardado", description: `Inventario ${getInventoryTypeLabel(inventoryType)} guardado y enviado por correo.` });
