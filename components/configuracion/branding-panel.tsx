@@ -2,7 +2,7 @@
 
 import { PmyLoader } from "@/components/ui/pmy-loader"
 import { useEffect, useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Panel, PanelContent, PanelHeader, PanelTitle, PanelDescription } from "@/components/ui/panel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -33,17 +33,17 @@ export function BrandingPanel() {
 
   return (
     <div className="space-y-4">
-      <Card>
-        <CardHeader><CardTitle>Logos</CardTitle><CardDescription>URLs de los logotipos.</CardDescription></CardHeader>
-        <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <Panel>
+        <PanelHeader><PanelTitle>Logos</PanelTitle><PanelDescription>URLs de los logotipos.</PanelDescription></PanelHeader>
+        <PanelContent className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="space-y-1"><Label>Logo claro (URL)</Label><Input value={brand.logoLight || ""} onChange={(e) => setBrand({ ...brand, logoLight: e.target.value })} /></div>
           <div className="space-y-1"><Label>Logo oscuro (URL)</Label><Input value={brand.logoDark || ""} onChange={(e) => setBrand({ ...brand, logoDark: e.target.value })} /></div>
-        </CardContent>
-      </Card>
+        </PanelContent>
+      </Panel>
 
-      <Card>
-        <CardHeader><CardTitle>Colores</CardTitle></CardHeader>
-        <CardContent className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+      <Panel>
+        <PanelHeader><PanelTitle>Colores</PanelTitle></PanelHeader>
+        <PanelContent className="grid grid-cols-2 sm:grid-cols-3 gap-3">
           {COLOR_KEYS.map((k) => (
             <div key={k} className="space-y-1">
               <Label className="capitalize">{k}</Label>
@@ -53,38 +53,38 @@ export function BrandingPanel() {
               </div>
             </div>
           ))}
-        </CardContent>
-      </Card>
+        </PanelContent>
+      </Panel>
 
-      <Card>
-        <CardHeader><CardTitle>Tipografía y bordes</CardTitle></CardHeader>
-        <CardContent className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <Panel>
+        <PanelHeader><PanelTitle>Tipografía y bordes</PanelTitle></PanelHeader>
+        <PanelContent className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div className="space-y-1"><Label>Fuente</Label><Input value={brand.typography?.fontFamily || ""} onChange={(e) => setField("typography", "fontFamily", e.target.value)} placeholder="Arial, sans-serif" /></div>
           <div className="space-y-1"><Label>Tamaño base</Label><Input value={brand.typography?.baseSize || ""} onChange={(e) => setField("typography", "baseSize", e.target.value)} placeholder="14px" /></div>
           <div className="space-y-1"><Label>Radio de borde</Label><Input value={brand.borderRadius || ""} onChange={(e) => setBrand({ ...brand, borderRadius: e.target.value })} placeholder="8px" /></div>
-        </CardContent>
-      </Card>
+        </PanelContent>
+      </Panel>
 
-      <Card>
-        <CardHeader><CardTitle>Datos fiscales y contacto</CardTitle></CardHeader>
-        <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <Panel>
+        <PanelHeader><PanelTitle>Datos fiscales y contacto</PanelTitle></PanelHeader>
+        <PanelContent className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="space-y-1"><Label>Razón social</Label><Input value={brand.fiscal?.razonSocial || ""} onChange={(e) => setField("fiscal", "razonSocial", e.target.value)} /></div>
           <div className="space-y-1"><Label>RFC</Label><Input value={brand.fiscal?.rfc || ""} onChange={(e) => setField("fiscal", "rfc", e.target.value)} /></div>
           <div className="space-y-1 sm:col-span-2"><Label>Dirección</Label><Input value={brand.fiscal?.direccion || ""} onChange={(e) => setField("fiscal", "direccion", e.target.value)} /></div>
           <div className="space-y-1"><Label>Teléfono</Label><Input value={brand.contact?.phone || ""} onChange={(e) => setField("contact", "phone", e.target.value)} /></div>
           <div className="space-y-1"><Label>Email</Label><Input value={brand.contact?.email || ""} onChange={(e) => setField("contact", "email", e.target.value)} /></div>
           <div className="space-y-1"><Label>Sitio web</Label><Input value={brand.contact?.website || ""} onChange={(e) => setField("contact", "website", e.target.value)} /></div>
-        </CardContent>
-      </Card>
+        </PanelContent>
+      </Panel>
 
-      <Card>
-        <CardHeader><CardTitle>Redes sociales</CardTitle></CardHeader>
-        <CardContent className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <Panel>
+        <PanelHeader><PanelTitle>Redes sociales</PanelTitle></PanelHeader>
+        <PanelContent className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div className="space-y-1"><Label>Facebook</Label><Input value={brand.social?.facebook || ""} onChange={(e) => setField("social", "facebook", e.target.value)} /></div>
           <div className="space-y-1"><Label>Instagram</Label><Input value={brand.social?.instagram || ""} onChange={(e) => setField("social", "instagram", e.target.value)} /></div>
           <div className="space-y-1"><Label>WhatsApp</Label><Input value={brand.social?.whatsapp || ""} onChange={(e) => setField("social", "whatsapp", e.target.value)} /></div>
-        </CardContent>
-      </Card>
+        </PanelContent>
+      </Panel>
 
       <div className="flex justify-end"><Button onClick={save} disabled={saving}>{saving ? "Guardando…" : "Guardar branding"}</Button></div>
     </div>

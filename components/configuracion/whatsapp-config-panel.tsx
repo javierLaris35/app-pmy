@@ -2,7 +2,7 @@
 
 import { PmyLoader, PmySpinner } from "@/components/ui/pmy-loader";
 import { useEffect, useRef, useState } from "react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Panel, PanelContent, PanelDescription, PanelHeader, PanelTitle } from "@/components/ui/panel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -84,15 +84,15 @@ function WhatsappConnectionCard() {
   const status = conn?.status ?? "disconnected";
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2"><Smartphone className="h-5 w-5 text-emerald-600" /> Conexión de WhatsApp</CardTitle>
-        <CardDescription>
+    <Panel>
+      <PanelHeader>
+        <PanelTitle className="flex items-center gap-2"><Smartphone className="h-5 w-5 text-emerald-600" /> Conexión de WhatsApp</PanelTitle>
+        <PanelDescription>
           El sistema envía los mensajes desde un número de WhatsApp vinculado (como un dispositivo más). Escanea el QR una sola vez.
           Usa un número <strong>dedicado</strong>: es una integración no oficial y el número podría ser bloqueado por WhatsApp.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
+        </PanelDescription>
+      </PanelHeader>
+      <PanelContent>
         {status === "connected" ? (
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50/50 p-4">
@@ -158,8 +158,8 @@ function WhatsappConnectionCard() {
             </div>
           </div>
         )}
-      </CardContent>
-    </Card>
+      </PanelContent>
+    </Panel>
   );
 }
 
@@ -232,14 +232,14 @@ function TemplatesManagerCard() {
   };
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2"><MessageCircle className="h-5 w-5 text-emerald-600" /> Plantillas de WhatsApp</CardTitle>
-        <CardDescription>
+    <Panel>
+      <PanelHeader>
+        <PanelTitle className="flex items-center gap-2"><MessageCircle className="h-5 w-5 text-emerald-600" /> Plantillas de WhatsApp</PanelTitle>
+        <PanelDescription>
           Mensajes por evento (salida a ruta, desembarque, inventario, reportes…). Al enviar una notificación se elige la plantilla y el número destino (custom, chofer o encargado). Usa <span className="font-mono">*texto*</span> para negritas.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
+        </PanelDescription>
+      </PanelHeader>
+      <PanelContent>
         {loading ? (
           <PmyLoader size="sm" className="h-40 py-0" />
         ) : (
@@ -308,8 +308,8 @@ function TemplatesManagerCard() {
             )}
           </div>
         )}
-      </CardContent>
-    </Card>
+      </PanelContent>
+    </Panel>
   );
 }
 
@@ -341,14 +341,14 @@ export function WhatsappConfigPanel() {
   return (
     <div className="space-y-4">
       <WhatsappConnectionCard />
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2"><MessageCircle className="h-5 w-5 text-emerald-600" /> Avisos por WhatsApp</CardTitle>
-          <CardDescription>
+      <Panel>
+        <PanelHeader>
+          <PanelTitle className="flex items-center gap-2"><MessageCircle className="h-5 w-5 text-emerald-600" /> Avisos por WhatsApp</PanelTitle>
+          <PanelDescription>
             Interruptor general del envío de avisos por WhatsApp. El número destino se elige al enviar cada notificación.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
+          </PanelDescription>
+        </PanelHeader>
+        <PanelContent>
           {loading ? (
             <PmyLoader size="sm" className="py-6" />
           ) : (
@@ -360,8 +360,8 @@ export function WhatsappConfigPanel() {
               <Switch id="wa-enabled" checked={data.enabled} disabled={saving} onCheckedChange={handleSaveEnabled} />
             </div>
           )}
-        </CardContent>
-      </Card>
+        </PanelContent>
+      </Panel>
       <TemplatesManagerCard />
     </div>
   );

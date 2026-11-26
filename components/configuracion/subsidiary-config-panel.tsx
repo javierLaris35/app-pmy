@@ -2,7 +2,7 @@
 
 import { PmyLoader, PmySpinner } from "@/components/ui/pmy-loader";
 import { useState } from "react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Panel, PanelContent, PanelDescription, PanelHeader, PanelTitle } from "@/components/ui/panel";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { SwitchRow } from "@/components/shared/switch-row";
@@ -111,14 +111,14 @@ export function SubsidiaryConfigPanel() {
   };
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Configuración operativa por sucursal</CardTitle>
-        <CardDescription>
+    <Panel>
+      <PanelHeader>
+        <PanelTitle>Configuración operativa por sucursal</PanelTitle>
+        <PanelDescription>
           Flags de monitoreo y tracking de FedEx por sucursal (antes estaban fijos en el backend). Se guardan al instante.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
+        </PanelDescription>
+      </PanelHeader>
+      <PanelContent className="space-y-4">
         <div className="relative max-w-sm">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input placeholder="Buscar sucursal…" value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9" />
@@ -192,7 +192,7 @@ export function SubsidiaryConfigPanel() {
             ))}
           </div>
         )}
-      </CardContent>
-    </Card>
+      </PanelContent>
+    </Panel>
   );
 }

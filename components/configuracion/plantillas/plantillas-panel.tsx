@@ -4,7 +4,7 @@
 import { PmyLoader } from "@/components/ui/pmy-loader"
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Panel, PanelContent, PanelHeader, PanelTitle, PanelDescription } from "@/components/ui/panel";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { listTemplates, DocumentTemplate } from "@/lib/services/document-templates";
@@ -24,12 +24,12 @@ export function PlantillasPanel() {
   const openEditor = (id: string) => router.push(`/configuracion/plantillas/editor?id=${id}`);
 
   return (
-    <Card>
-      <CardHeader className="flex flex-row items-center justify-between gap-2">
-        <div><CardTitle>Plantillas</CardTitle><CardDescription>Correos configurables del sistema.</CardDescription></div>
+    <Panel>
+      <PanelHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
+        <div><PanelTitle>Plantillas</PanelTitle><PanelDescription>Correos configurables del sistema.</PanelDescription></div>
         <CreateTemplateDialog onCreated={openEditor} />
-      </CardHeader>
-      <CardContent>
+      </PanelHeader>
+      <PanelContent>
         {rows === null ? (
           <PmyLoader size="sm" className="py-8" />
         ) : rows.length === 0 ? (
@@ -49,7 +49,7 @@ export function PlantillasPanel() {
             </TableBody>
           </Table>
         )}
-      </CardContent>
-    </Card>
+      </PanelContent>
+    </Panel>
   );
 }

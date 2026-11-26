@@ -2,7 +2,7 @@
 
 import { PmySpinner } from "@/components/ui/pmy-loader";
 import { useState } from "react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Panel, PanelContent, PanelDescription, PanelHeader, PanelTitle } from "@/components/ui/panel";
 import { Button } from "@/components/ui/button";
 import { RefreshCw, PackageSearch } from "lucide-react";
 import { toast } from "@/lib/toast";
@@ -35,15 +35,15 @@ export function DhlTrackingCard() {
   };
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2"><PackageSearch className="h-5 w-5" /> Rastreo DHL</CardTitle>
-        <CardDescription>
+    <Panel>
+      <PanelHeader>
+        <PanelTitle className="flex items-center gap-2"><PackageSearch className="h-5 w-5" /> Rastreo DHL</PanelTitle>
+        <PanelDescription>
           Las guías DHL se actualizan automáticamente cada hora con la API oficial de DHL, igual que FedEx.
-        </CardDescription>
-      </CardHeader>
+        </PanelDescription>
+      </PanelHeader>
       {isSuper && (
-        <CardContent>
+        <PanelContent>
           <div className="flex items-center justify-between gap-3 rounded-md bg-muted/40 px-3 py-2">
             <div className="min-w-0">
               <p className="text-sm font-medium">Sincronizar ahora</p>
@@ -56,8 +56,8 @@ export function DhlTrackingCard() {
               Sincronizar
             </Button>
           </div>
-        </CardContent>
+        </PanelContent>
       )}
-    </Card>
+    </Panel>
   );
 }

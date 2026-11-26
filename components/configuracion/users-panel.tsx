@@ -1,17 +1,19 @@
 "use client";
 
 import { PmyLoader, PmySpinner } from "@/components/ui/pmy-loader";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Pencil, Plus, Trash2, AlertTriangle, MoreHorizontal, KeyRound, Building2, Sparkles, Copy, Eye, EyeOff } from "lucide-react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Pencil, Plus, Trash2, AlertTriangle, MoreHorizontal, KeyRound, Building2, Sparkles, Copy, Eye, EyeOff, Search } from "lucide-react";
+import { Panel, PanelContent, PanelDescription, PanelHeader, PanelTitle } from "@/components/ui/panel";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DataTable } from "@/components/data-table/data-table";
+import { cn } from "@/lib/utils";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -45,6 +47,31 @@ const toForm = (u: User): UserFormData => ({
   active: u.active,
 });
 
+// Normaliza para búsqueda: minúsculas + sin acentos/diacríticos (así "maria" encuentra "María").
+const norm = (s: unknown) =>
+  String(s ?? "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+
+const ADMIN_ROLES = ["superadmin", "superamin", "admin"];
+type StatusFilter = "all" | "active" | "inactive";
+
+function StatChip({ n, label, tone }: { n: number; label: string; tone?: "accent" | "good" | "bad" }) {
+  return (
+    <div className="rounded-lg border bg-background px-3 py-2">
+      <div
+        className={cn(
+          "text-xl font-bold leading-none tabular-nums",
+          tone === "accent" && "text-primary",
+          tone === "good" && "text-emerald-600",
+          tone === "bad" && "text-rose-600",
+        )}
+      >
+        {n}
+      </div>
+      <div className="mt-1 text-[11.5px] text-muted-foreground">{label}</div>
+    </div>
+  );
+}
+
 export function UsersPanel() {
   const { users, isLoading, isError, mutate } = useUsers();
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -52,8 +79,40 @@ export function UsersPanel() {
   const [userToDelete, setUserToDelete] = useState<User | null>(null);
   const [pwdUser, setPwdUser] = useState<User | null>(null);
   const [subUser, setSubUser] = useState<User | null>(null);
+  const [search, setSearch] = useState("");
+  const [roleFilter, setRoleFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const currentUser = useAuthStore((s) => s.user);
   const isSuperAdmin = ["superadmin", "superamin"].includes(String(currentUser?.role || "").toLowerCase());
+
+  // Resumen (sobre TODOS los usuarios, no sobre el filtro).
+  const stats = useMemo(() => {
+    const total = users.length;
+    const active = users.filter((u) => u.active).length;
+    const admins = users.filter((u) => ADMIN_ROLES.includes(String(u.role || "").toLowerCase())).length;
+    return { total, active, inactive: total - active, admins };
+  }, [users]);
+
+  // Roles presentes en los datos (para el desplegable).
+  const roleOptions = useMemo(
+    () => Array.from(new Set(users.map((u) => String(u.role || "").toLowerCase()).filter(Boolean))).sort(),
+    [users],
+  );
+
+  // Filtro propio: busca nombre + apellido + correo + rol + sucursal, sin acentos ni mayúsculas.
+  const filtered = useMemo(() => {
+    const q = norm(search.trim());
+    return users.filter((u) => {
+      if (roleFilter !== "all" && String(u.role || "").toLowerCase() !== roleFilter) return false;
+      if (statusFilter === "active" && !u.active) return false;
+      if (statusFilter === "inactive" && u.active) return false;
+      if (!q) return true;
+      const hay = norm(
+        [u.name, u.lastName, u.email, u.role, (u.subsidiary as any)?.name].filter(Boolean).join(" "),
+      );
+      return hay.includes(q);
+    });
+  }, [users, search, roleFilter, statusFilter]);
 
   const handleSubmit = async (data: UserFormData) => {
     // Las sucursales adicionales se guardan en /rbac/users/:id/subsidiaries (solo superadmin);
@@ -94,7 +153,7 @@ export function UsersPanel() {
       header: "Usuario",
       cell: ({ row }) => (
         <div className="flex items-center gap-3">
-          <Avatar className="h-9 w-9"><AvatarFallback className="text-xs bg-primary/10 text-primary font-semibold">{initials(row.original)}</AvatarFallback></Avatar>
+          <Avatar className="h-9 w-9 ring-2 ring-primary/10"><AvatarFallback className="text-xs bg-primary/10 text-primary font-semibold">{initials(row.original)}</AvatarFallback></Avatar>
           <div className="min-w-0">
             <p className="font-medium leading-tight truncate">{row.original.name} {row.original.lastName}</p>
             <p className="text-xs text-muted-foreground truncate">{row.original.email}</p>
@@ -110,7 +169,24 @@ export function UsersPanel() {
         return <Badge variant="secondary" className={roleVariant[r.toLowerCase()] || "bg-slate-100 text-slate-700"}>{r}</Badge>;
       },
     },
-    { id: "subsidiary", header: "Sucursal", cell: ({ row }) => <span className="text-sm text-muted-foreground">{(row.original.subsidiary as any)?.name || "—"}</span> },
+    {
+      id: "subsidiary",
+      header: "Sucursal",
+      cell: ({ row }) => {
+        const name = (row.original.subsidiary as any)?.name;
+        const extra = (row.original.additionalSubsidiaries || []).length;
+        return (
+          <span className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
+            {name || "—"}
+            {extra > 0 && (
+              <span className="rounded-full bg-primary/10 px-1.5 text-[10px] font-semibold text-primary" title={`${extra} sucursal(es) adicional(es)`}>
+                +{extra}
+              </span>
+            )}
+          </span>
+        );
+      },
+    },
     { accessorKey: "active", header: "Activo", cell: ({ row }) => <Switch checked={row.original.active} onCheckedChange={(v) => onToggleActive(row.original, v)} /> },
     {
       id: "actions",
@@ -136,23 +212,87 @@ export function UsersPanel() {
   ];
 
   return (
-    <Card>
-      <CardHeader className="flex flex-row items-center justify-between space-y-0">
+    <Panel>
+      <PanelHeader className="flex flex-row items-center justify-between space-y-0">
         <div>
-          <CardTitle>Gestión de Usuarios</CardTitle>
-          <CardDescription>Crea, edita y administra los accesos del sistema.</CardDescription>
+          <PanelTitle>Gestión de Usuarios</PanelTitle>
+          <PanelDescription>Crea, edita y administra los accesos del sistema.</PanelDescription>
         </div>
         <Button onClick={() => { setEditingUser(null); setDialogOpen(true); }}><Plus className="w-4 h-4 mr-2" /> Nuevo Usuario</Button>
-      </CardHeader>
-      <CardContent>
+      </PanelHeader>
+      <PanelContent className="space-y-4">
         {isLoading ? (
           <PmyLoader size="sm" text="Cargando usuarios…" className="h-40 py-0" />
         ) : isError ? (
           <p className="text-destructive text-sm">Error al cargar usuarios.</p>
         ) : (
-          <DataTable columns={columns} data={users} />
+          <>
+            {/* Resumen */}
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+              <StatChip n={stats.total} label="Usuarios totales" tone="accent" />
+              <StatChip n={stats.active} label="Activos" tone="good" />
+              <StatChip n={stats.inactive} label="Inactivos" tone="bad" />
+              <StatChip n={stats.admins} label="Admins / superadmins" />
+            </div>
+
+            {/* Controles: búsqueda + rol + estado */}
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="relative min-w-[220px] flex-1">
+                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Buscar por nombre, correo, rol o sucursal…"
+                  className="pl-9"
+                />
+              </div>
+              <Select value={roleFilter} onValueChange={setRoleFilter}>
+                <SelectTrigger className="w-[170px]"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Todos los roles</SelectItem>
+                  {roleOptions.map((r) => (
+                    <SelectItem key={r} value={r} className="capitalize">{r}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <div className="inline-flex overflow-hidden rounded-md border">
+                {([["all", "Todos"], ["active", "Activos"], ["inactive", "Inactivos"]] as [StatusFilter, string][]).map(
+                  ([value, label]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      onClick={() => setStatusFilter(value)}
+                      className={cn(
+                        "border-l px-3 py-2 text-xs font-semibold transition-colors first:border-l-0",
+                        statusFilter === value
+                          ? "bg-primary text-primary-foreground"
+                          : "bg-background text-muted-foreground hover:bg-muted",
+                      )}
+                    >
+                      {label}
+                    </button>
+                  ),
+                )}
+              </div>
+            </div>
+
+            {/* Conteo de resultados */}
+            <p className="text-xs text-muted-foreground">
+              Mostrando <b className="text-foreground tabular-nums">{filtered.length}</b> de{" "}
+              <b className="text-foreground tabular-nums">{users.length}</b> usuario(s)
+              {search.trim() && <> · búsqueda «<b className="text-foreground">{search.trim()}</b>»</>}
+            </p>
+
+            {filtered.length === 0 ? (
+              <p className="py-10 text-center text-sm text-muted-foreground">
+                Ningún usuario coincide con los filtros.
+              </p>
+            ) : (
+              <DataTable columns={columns} data={filtered} hideToolbar />
+            )}
+          </>
         )}
-      </CardContent>
+      </PanelContent>
 
       <UserDialog open={dialogOpen} user={editingUser} onSubmit={handleSubmit} onClose={() => setDialogOpen(false)} />
       <PasswordDialog user={pwdUser} onClose={() => setPwdUser(null)} onSaved={mutate} />
@@ -170,7 +310,7 @@ export function UsersPanel() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </Card>
+    </Panel>
   );
 }
 

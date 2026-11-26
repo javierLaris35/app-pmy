@@ -2,7 +2,7 @@
 
 import { PmyLoader, PmySpinner } from "@/components/ui/pmy-loader";
 import { useEffect, useState } from "react";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Panel, PanelHeader, PanelTitle, PanelDescription, PanelContent } from "@/components/ui/panel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -49,12 +49,12 @@ export function CompanyPanel() {
   };
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Información de la Empresa</CardTitle>
-        <CardDescription>Estos datos se usan en encabezados, PDFs y correos del sistema.</CardDescription>
-      </CardHeader>
-      <CardContent>
+    <Panel>
+      <PanelHeader>
+        <PanelTitle>Información de la Empresa</PanelTitle>
+        <PanelDescription>Estos datos se usan en encabezados, PDFs y correos del sistema.</PanelDescription>
+      </PanelHeader>
+      <PanelContent>
         {loading ? (
           <PmyLoader size="sm" className="h-40 py-0" />
         ) : (
@@ -72,13 +72,13 @@ export function CompanyPanel() {
             ))}
           </div>
         )}
-      </CardContent>
-      <CardFooter className="flex justify-end">
+      </PanelContent>
+      <div className="flex justify-end border-t bg-muted/20 px-4 py-3 sm:px-6">
         <Button onClick={handleSave} disabled={loading || saving}>
           {saving ? <PmySpinner className="mr-2 h-4 w-4" /> : <Save className="mr-2 h-4 w-4" />}
           Guardar Cambios
         </Button>
-      </CardFooter>
-    </Card>
+      </div>
+    </Panel>
   );
 }

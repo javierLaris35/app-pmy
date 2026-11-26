@@ -2,7 +2,7 @@
 
 import { PmyLoader, PmySpinner } from "@/components/ui/pmy-loader";
 import { useEffect, useMemo, useState } from "react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Panel, PanelContent, PanelDescription, PanelHeader, PanelTitle } from "@/components/ui/panel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -103,18 +103,18 @@ export function CatalogPanel() {
 
       <div className="grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-4">
         {/* Lista de catálogos */}
-        <Card className="h-fit">
-          <CardHeader className="pb-3 space-y-2">
+        <Panel className="h-fit">
+          <PanelHeader className="space-y-2">
             <div className="flex items-center justify-between">
-              <CardTitle className="text-base">Catálogos</CardTitle>
+              <PanelTitle className="text-base">Catálogos</PanelTitle>
               <Badge variant="secondary" className="tabular-nums">{groups.length}</Badge>
             </div>
             <div className="relative">
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
               <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar catálogo…" className="h-8 pl-8 text-sm" />
             </div>
-          </CardHeader>
-          <CardContent className="p-2 max-h-[60vh] overflow-y-auto space-y-0.5">
+          </PanelHeader>
+          <PanelContent className="p-2 max-h-[60vh] overflow-y-auto space-y-0.5">
             {visibleGroups.map((g) => {
               const active = g.type === type;
               return (
@@ -133,15 +133,15 @@ export function CatalogPanel() {
               );
             })}
             {visibleGroups.length === 0 && <p className="text-xs text-muted-foreground px-3 py-4 text-center">Sin coincidencias.</p>}
-          </CardContent>
-        </Card>
+          </PanelContent>
+        </Panel>
 
         {/* Valores del catálogo seleccionado */}
-        <Card>
-          <CardHeader className="pb-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <Panel>
+          <PanelHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 space-y-0">
             <div>
-              <CardTitle className="text-base">{current?.label ?? "Catálogo"}</CardTitle>
-              <CardDescription>{current?.items.length ?? 0} valor(es) · {totalValues} en total</CardDescription>
+              <PanelTitle className="text-base">{current?.label ?? "Catálogo"}</PanelTitle>
+              <PanelDescription>{current?.items.length ?? 0} valor(es) · {totalValues} en total</PanelDescription>
             </div>
             <div className="flex items-center gap-2">
               <div className="relative">
@@ -150,8 +150,8 @@ export function CatalogPanel() {
               </div>
               <Button size="sm" onClick={() => setAddOpen(true)} disabled={!type}><Plus className="h-4 w-4 mr-1" /> Agregar</Button>
             </div>
-          </CardHeader>
-          <CardContent>
+          </PanelHeader>
+          <PanelContent>
             <div className="rounded-md border">
               <Table>
                 <TableHeader>
@@ -198,8 +198,8 @@ export function CatalogPanel() {
                 </TableBody>
               </Table>
             </div>
-          </CardContent>
-        </Card>
+          </PanelContent>
+        </Panel>
       </div>
 
       {/* Agregar valor */}

@@ -8,7 +8,7 @@ import { OperationHeader } from "@/components/shared/operation-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent } from "@/components/ui/card";
+import { Panel, PanelContent } from "@/components/ui/panel";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { ArrowLeft, Mail, Save, Send } from "lucide-react";
 import { toast } from "@/lib/toast";
@@ -114,7 +114,7 @@ export function TemplateEditor({ templateId }: { templateId: string }) {
               <Label>Asunto</Label>
               <Input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Asunto (admite {{variables}})" />
             </div>
-            <Card><CardContent className="p-0 h-[78vh] min-h-[560px] overflow-hidden">
+            <Panel><PanelContent className="p-0 h-[78vh] min-h-[560px] overflow-hidden">
               {data && (
                 <UnlayerEditor
                   key={working?.id}
@@ -124,7 +124,7 @@ export function TemplateEditor({ templateId }: { templateId: string }) {
                   onReady={(api) => { apiRef.current = api; }}
                 />
               )}
-            </CardContent></Card>
+            </PanelContent></Panel>
           </TabsContent>
           <TabsContent value="preview" forceMount className="data-[state=inactive]:hidden">
             {data && (

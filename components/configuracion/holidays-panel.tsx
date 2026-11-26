@@ -3,7 +3,7 @@
 import { PmyLoader, PmySpinner } from "@/components/ui/pmy-loader"
 import { useState } from "react"
 import { CalendarDays, Plus, Trash2} from "lucide-react"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Panel, PanelContent, PanelDescription, PanelHeader, PanelTitle } from "@/components/ui/panel"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
@@ -99,18 +99,18 @@ export function HolidaysPanel() {
 
   return (
     <div className="space-y-4">
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
+      <Panel>
+        <PanelHeader>
+          <PanelTitle className="flex items-center gap-2">
             <CalendarDays className="h-5 w-5" /> Días festivos
-          </CardTitle>
-          <CardDescription>
+          </PanelTitle>
+          <PanelDescription>
             En domingos y días festivos las cargas F2 / 1.5 ton cobran el sobreprecio configurado por
             sucursal. Los feriados oficiales ya están incluidos; aquí puedes agregar días extra
             (puentes o festivos locales).
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-6">
+          </PanelDescription>
+        </PanelHeader>
+        <PanelContent className="space-y-6">
           {/* Lista fija (solo lectura) */}
           <div>
             <Label className="text-sm text-muted-foreground">Ya incluidos (oficiales, no editables)</Label>
@@ -236,8 +236,8 @@ export function HolidaysPanel() {
               )}
             </div>
           </div>
-        </CardContent>
-      </Card>
+        </PanelContent>
+      </Panel>
     </div>
   )
 }

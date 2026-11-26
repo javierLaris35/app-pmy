@@ -2,7 +2,6 @@
 
 import { PmyLoader, PmySpinner } from "@/components/ui/pmy-loader";
 import { useEffect, useMemo, useState } from "react";
-import { CardDescription, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -313,14 +312,14 @@ function RolesMatrix({ groups, roles, reload }: { groups: Record<string, RbacPer
         <div className="border-b bg-muted/30 px-4 py-3 space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div className="min-w-0">
-              <CardTitle className="text-base flex items-center gap-2">
+              <PanelTitle className="text-base flex items-center gap-2">
                 <Shield className="h-4 w-4 text-primary" /> {selected?.name}
                 {selected?.isSystem && <Badge variant="warning" className="text-[10px]">Rol del sistema</Badge>}
-              </CardTitle>
-              <CardDescription className="mt-0.5">
+              </PanelTitle>
+              <PanelDescription className="mt-0.5">
                 <b className="text-foreground tabular-nums">{draft.size}</b> de {totalPerms} permisos activos
                 {dirty && <span className="text-primary"> · cambios sin guardar</span>}
-              </CardDescription>
+              </PanelDescription>
             </div>
             <Button size="sm" onClick={save} disabled={!dirty || saving}>
               {saving ? <PmySpinner className="mr-2 h-4 w-4" /> : <Save className="mr-2 h-4 w-4" />} Guardar cambios
@@ -653,10 +652,10 @@ function UserOverrides({ groups }: { groups: Record<string, RbacPermission[]> })
               <div className="border-b bg-muted/30 px-4 py-3 space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                   <div className="min-w-0">
-                    <CardTitle className="text-base flex items-center gap-2">
+                    <PanelTitle className="text-base flex items-center gap-2">
                       <UserCog className="h-4 w-4 text-primary" /> Permisos especiales
-                    </CardTitle>
-                    <CardDescription className="mt-0.5">Concede o revoca permisos por encima del rol. Heredado → Permitir → Denegar.</CardDescription>
+                    </PanelTitle>
+                    <PanelDescription className="mt-0.5">Concede o revoca permisos por encima del rol. Heredado → Permitir → Denegar.</PanelDescription>
                   </div>
                   <Button size="sm" onClick={save} disabled={saving}>
                     {saving ? <PmySpinner className="mr-2 h-4 w-4" /> : <Save className="mr-2 h-4 w-4" />} Guardar
