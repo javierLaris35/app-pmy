@@ -156,7 +156,9 @@ export const InventoryPDFReport = ({
   report,
   packages: packagesOverride,
   filterLabel,
+  heading = "Inventario",
 }: { report: InventoryDocReport } & InventoryDocOptions) => {
+  const docLabel = heading.toUpperCase();
   const timeZone = "America/Hermosillo";
   const currentDate = new Date();
   const formattedDate = format(currentDate, "yyyy-MM-dd", { timeZone });
@@ -183,7 +185,7 @@ export const InventoryPDFReport = ({
         {/* Header */}
         <View style={styles.header}>
           <Image src="/logo-no-fondo.png" style={styles.logo} />
-          <Text style={styles.headerText}>INVENTARIO DE PAQUETES</Text>
+          <Text style={styles.headerText}>{docLabel} DE PAQUETES</Text>
           <View>
             <Text style={styles.dateText}>{formattedDate}</Text>
             <Text style={styles.dateText}>{formattedTime}</Text>
@@ -197,7 +199,7 @@ export const InventoryPDFReport = ({
             <Text style={styles.compactValue}>{report.subsidiary?.name ?? ""}</Text>
           </View>
           <View style={styles.compactItem}>
-            <Text style={styles.compactLabel}>FECHA INVENTARIO</Text>
+            <Text style={styles.compactLabel}>FECHA {docLabel}</Text>
             <Text style={styles.compactValue}>{reportDate}</Text>
           </View>
           <View style={styles.compactItem}>
@@ -227,7 +229,7 @@ export const InventoryPDFReport = ({
         {/* Tabla de paquetes */}
         <View>
           <Text style={styles.sectionTitle}>
-            PAQUETES DEL INVENTARIO ({packages.length})
+            PAQUETES DEL {docLabel} ({packages.length})
           </Text>
 
           <View style={styles.tableContainer}>

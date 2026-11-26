@@ -105,6 +105,8 @@ export interface PackageListItemProps {
   alertDay?: AlertDay | null;
   /** Contenido extra a la derecha (p. ej. estatus al inventario en el detalle). */
   extra?: React.ReactNode;
+  /** Acción al final de la fila, centrada verticalmente (p. ej. ver historial). */
+  trailing?: React.ReactNode;
 }
 
 /**
@@ -112,7 +114,7 @@ export interface PackageListItemProps {
  * salidas a ruta y desembarque): borde de acento por urgencia, pill de carrier,
  * ID prominente, chips de indicadores y datos del destinatario.
  */
-export function PackageListItem({ pkg, onRemove, isLoading, reasonPicker, onCompleteData, onTransfer, index, alertDay = null, extra }: PackageListItemProps) {
+export function PackageListItem({ pkg, onRemove, isLoading, reasonPicker, onCompleteData, onTransfer, index, alertDay = null, extra, trailing }: PackageListItemProps) {
   const pkgId = pkg.dhlUniqueId || pkg.trackingNumber;
   const needsData = pkg.isValid && (!pkg.recipientName || !pkg.recipientAddress || !pkg.recipientPhone);
   const isDhl = pkg.shipmentType === "dhl";
@@ -334,6 +336,7 @@ export function PackageListItem({ pkg, onRemove, isLoading, reasonPicker, onComp
           )}
         </div>
       </div>
+      {trailing && <div className="flex shrink-0 items-center pr-3">{trailing}</div>}
     </div>
   );
 }

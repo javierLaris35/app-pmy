@@ -1,9 +1,10 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { MapPin } from "lucide-react";
+import { MapPin, Search } from "lucide-react";
 import { PackageInfo } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { WarehouseSortToggle, type WarehouseSortMode } from "@/components/warehouse/shared/warehouse-sort-toggle";
 import {
@@ -32,6 +33,7 @@ export function useInventoryPackageView(packages: PackageInfo[], defaultSort: Wa
   const [carrier, setCarrier] = useState<CarrierFilter>("all");
   const [city, setCity] = useState<string>("all");
   const [sortMode, setSortMode] = useState<WarehouseSortMode>(defaultSort);
+  const [search, setSearch] = useState("");
 
   const carrierCounts = useMemo(() => {
     const counts = { all: packages.length, fedex: 0, dhl: 0 };
@@ -46,6 +48,22 @@ export function useInventoryPackageView(packages: PackageInfo[], defaultSort: Wa
     () => (carrier === "all" ? packages : packages.filter((p) => warehouseCarrier(p) === carrier)),
     [packages, carrier],
   );
+
+  // Búsqueda de texto: guía (tracking + id único de DHL), destinatario, CP y dirección.
+  const bySearch = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    if (!term) return byCarrier;
+    return byCarrier.filter((p) => {
+      const uniqueId = ((p as any).dhlUniqueId || "").toLowerCase();
+      return (
+        p.trackingNumber?.toLowerCase().includes(term) ||
+        uniqueId.includes(term) ||
+        (p.recipientZip ? p.recipientZip.toLowerCase().includes(term) : false) ||
+        (p.recipientName ? p.recipientName.toLowerCase().includes(term) : false) ||
+        (p.recipientAddress ? p.recipientAddress.toLowerCase().includes(term) : false)
+      );
+    });
+  }, [byCarrier, search]);
 
   // Ciudades de la paquetería elegida, con conteo; "Sin ciudad" al final.
   const cityOptions = useMemo(() => {
@@ -65,9 +83,9 @@ export function useInventoryPackageView(packages: PackageInfo[], defaultSort: Wa
   const effectiveCity = city !== "all" && cityOptions.some((c) => c.name === city) ? city : "all";
 
   const visible = useMemo(() => {
-    const filtered = effectiveCity === "all" ? byCarrier : byCarrier.filter((p) => warehouseCityLabel(p) === effectiveCity);
+    const filtered = effectiveCity === "all" ? bySearch : bySearch.filter((p) => warehouseCityLabel(p) === effectiveCity);
     return orderWarehousePackages(filtered, sortMode);
-  }, [byCarrier, effectiveCity, sortMode]);
+  }, [bySearch, effectiveCity, sortMode]);
 
   const groupBy =
     sortMode === "carrier" ? warehouseCarrierLabel : sortMode === "city" ? warehouseCityLabel : undefined;
@@ -76,6 +94,7 @@ export function useInventoryPackageView(packages: PackageInfo[], defaultSort: Wa
   const filterLabel = [
     carrier !== "all" ? CARRIERS.find((c) => c.value === carrier)?.label : null,
     effectiveCity !== "all" ? effectiveCity : null,
+    search.trim() ? `"${search.trim()}"` : null,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -85,6 +104,8 @@ export function useInventoryPackageView(packages: PackageInfo[], defaultSort: Wa
     setCarrier,
     city: effectiveCity,
     setCity,
+    search,
+    setSearch,
     sortMode,
     setSortMode,
     carrierCounts,
@@ -103,8 +124,19 @@ export type InventoryPackageView = ReturnType<typeof useInventoryPackageView>;
 
 export function InventoryPackageToolbar({ view, className }: { view: InventoryPackageView; className?: string }) {
   return (
-    <div className={cn("flex flex-wrap items-center gap-2", className)}>
-      <div className="inline-flex rounded-full border bg-background p-0.5" role="tablist" aria-label="Paquetería">
+    <div className={cn("space-y-2", className)}>
+      <div className="relative">
+        <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          value={view.search}
+          onChange={(e) => view.setSearch(e.target.value)}
+          placeholder="Buscar por guía, destinatario, CP o dirección…"
+          aria-label="Buscar paquetes"
+          className="h-8 pl-8"
+        />
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="inline-flex rounded-full border bg-background p-0.5" role="tablist" aria-label="Paquetería">
         {CARRIERS.map((c) => {
           const count = view.carrierCounts[c.value];
           const active = view.carrier === c.value;
@@ -149,7 +181,8 @@ export function InventoryPackageToolbar({ view, className }: { view: InventoryPa
         </SelectContent>
       </Select>
 
-      <WarehouseSortToggle value={view.sortMode} onChange={view.setSortMode} modes={SORT_MODES} className="ml-auto" />
+        <WarehouseSortToggle value={view.sortMode} onChange={view.setSortMode} modes={SORT_MODES} className="ml-auto" />
+      </div>
     </div>
   );
 }

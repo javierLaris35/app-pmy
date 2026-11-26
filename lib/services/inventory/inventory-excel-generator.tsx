@@ -44,6 +44,8 @@ export interface InventoryDocOptions {
   packages?: PackageInfo[];
   /** Filtro activo (p. ej. "DHL · HERMOSILLO") para que se note en el archivo. */
   filterLabel?: string;
+  /** Título del documento (default "Inventario"). Reutilizable para otros reportes (p. ej. "Consolidado"). */
+  heading?: string;
   /** Hoja extra "Contra el anterior" (detalle): guías que ya no están, con su grupo. */
   compareSheet?: { title: string; rows: Record<string, string>[]; urgency?: CommitUrgency[] };
 }
@@ -72,7 +74,7 @@ export async function generateInventoryExcel(
   const now = new Date();
 
   // === ENCABEZADO GENERAL ===
-  const titleRow = sheet.addRow([`📦 Inventario`]);
+  const titleRow = sheet.addRow([`📦 ${options.heading ?? "Inventario"}`]);
   sheet.mergeCells(`A${titleRow.number}:${lastCol}${titleRow.number}`);
   titleRow.font = { size: 16, bold: true, color: { argb: "FFFFFF" } };
   titleRow.alignment = { vertical: "middle", horizontal: "center" };

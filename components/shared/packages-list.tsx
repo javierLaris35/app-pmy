@@ -48,6 +48,8 @@ interface PackagesListProps {
   alertDay?: AlertDay | null;
   /** Contenido extra por paquete a la derecha (p. ej. estatus al inventario). */
   renderExtra?: (pkg: PackageInfo) => React.ReactNode;
+  /** Acción al final de la fila, centrada verticalmente (p. ej. ver historial). */
+  renderTrailing?: (pkg: PackageInfo) => React.ReactNode;
   /**
    * Con `groupBy` por paquetería: cada grupo en su propio bloque (borde, encabezado de
    * color fijo al hacer scroll, plegable, numeración desde 1 y atajos "Ir a"), como en
@@ -92,6 +94,7 @@ export function PackagesList({
   showRowNumbers = false,
   alertDay = null,
   renderExtra,
+  renderTrailing,
   carrierBlocks = false,
   className,
 }: PackagesListProps) {
@@ -188,6 +191,7 @@ export function PackagesList({
           index={rowNumber}
           alertDay={alertDay}
           extra={renderExtra?.(pkg)}
+          trailing={renderTrailing?.(pkg)}
         />
         {extra ? (
           <>
