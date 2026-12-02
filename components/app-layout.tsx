@@ -32,10 +32,13 @@ import { useUiStore } from "@/store/ui.store"
 import { ensureClientMeta } from "@/lib/client-meta"
 import { initOfflineSync } from "@/lib/offline/sync"
 import { useOfflineStore } from "@/lib/offline/offline-store"
-import { WifiOff, CloudUpload, MapPin, Search, Plus, Gauge, HeadsetIcon, Inbox, KanbanSquare, PlusCircle, MoreVertical } from "lucide-react"
+import { WifiOff, CloudUpload, MapPin, Search, Plus, Gauge, HeadsetIcon, Inbox, KanbanSquare, PlusCircle, MoreVertical, Wrench } from "lucide-react"
 
 /** Roles que pueden ver el Tablero (gestión) de Soporte. */
 const SUPPORT_ADMIN_ROLES = ["admin", "superadmin", "superamin", "owner"]
+
+/** Solo superadmin: accesos de mantenimiento (p. ej. corrección de paquetes). */
+const SUPERADMIN_ROLES = ["superadmin", "superamin"]
 
 /** Solo en desarrollo se muestra el acceso a la bienvenida. */
 
@@ -95,6 +98,7 @@ export function AppLayout({ children }: AppLayoutProps) {
   const setWelcomeOpen = useUiStore((s) => s.setWelcomeOpen);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const isSupportAdmin = SUPPORT_ADMIN_ROLES.includes((user?.role || "").toLowerCase());
+  const isSuperAdmin = SUPERADMIN_ROLES.includes((user?.role || "").toLowerCase());
 
   // Header unificado: datos publicados por la pantalla activa vía OperationHeader.
   const hIcon = usePageHeaderStore((s) => s.icon);
@@ -313,6 +317,23 @@ export function AppLayout({ children }: AppLayoutProps) {
                   <TooltipContent>Resumen del día · pendientes y sin escaneo</TooltipContent>
                 </Tooltip>
 
+                {isSuperAdmin && (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-9 w-9 rounded-full hover:bg-muted"
+                        onClick={() => router.push("/operaciones/correccion-paquetes")}
+                        aria-label="Corrección de paquetes"
+                      >
+                        <Wrench className="h-5 w-5" />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>Corrección de paquetes · re-subir FedEx</TooltipContent>
+                  </Tooltip>
+                )}
+
                 <TasksTray />
                 <ApprovalTray />
                 <PoAuthorizationTray />
@@ -336,6 +357,13 @@ export function AppLayout({ children }: AppLayoutProps) {
                   <MobileMenuItem icon={Inbox} label="Mis solicitudes" onClick={() => { setMobileMenuOpen(false); router.push("/support/my-tickets") }} />
                   {isSupportAdmin && (
                     <MobileMenuItem icon={KanbanSquare} label="Tablero" onClick={() => { setMobileMenuOpen(false); router.push("/support/admin") }} />
+                  )}
+                  {isSuperAdmin && (
+                    <>
+                      <div className="my-1 border-t" />
+                      <p className="px-2 pb-0.5 pt-1 text-xs font-medium text-muted-foreground">Mantenimiento</p>
+                      <MobileMenuItem icon={Wrench} label="Corrección de paquetes" onClick={() => { setMobileMenuOpen(false); router.push("/operaciones/correccion-paquetes") }} />
+                    </>
                   )}
                   <div className="my-1 border-t" />
                   <p className="px-2 pb-0.5 pt-1 text-xs font-medium text-muted-foreground">Pendientes</p>
