@@ -17,6 +17,7 @@ import { StatusPill } from "@/components/shared/status-pill";
 import { InventoryPackageToolbar, useInventoryPackageView } from "@/components/operaciones/inventory/inventory-package-view";
 import { ShipmentHistoryModal } from "@/components/operaciones/envios/shipment-history-modal";
 import { ConsolidatedSourceFiles } from "@/components/import-components/consolidated-source-files";
+import { ConsolidatedTechData } from "@/components/operaciones/consolidated/consolidated-tech-data";
 import { generateInventoryExcel, type InventoryDocReport } from "@/lib/services/inventory/inventory-excel-generator";
 import { InventoryPDFReport } from "@/lib/services/inventory/inventory-pdf-generator";
 import { downloadBlob } from "@/lib/inventory-files";
@@ -194,6 +195,9 @@ export default function ConsolidatedDetails({ consolidated, shipments, date, onC
           </span>
         </div>
       </div>
+
+      {/* Solo superadmin: ID y consolidados con el mismo número */}
+      <ConsolidatedTechData consolidatedId={consolidated.id} />
 
       {/* Archivo de origen (evidencia de lo que se subió) */}
       <ConsolidatedSourceFiles consolidatedId={consolidated.id} />

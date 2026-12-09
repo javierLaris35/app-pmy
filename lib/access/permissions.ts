@@ -3,6 +3,11 @@ import { allowedPageRoles } from "@/lib/access/allowed-page-roles";
 
 const SUPER_ROLES = ["superadmin", "superamin"];
 
+/** ¿Es superadmin (incluye la variante histórica 'superamin')? */
+export function isSuperRole(role: string | null | undefined): boolean {
+  return SUPER_ROLES.includes(String(role ?? "").toLowerCase());
+}
+
 /**
  * Mapa (referencia del array de roles) → code de permiso. Como los items del menú
  * referencian DIRECTAMENTE `allowedPageRoles.<path>` (mismo objeto), podemos
