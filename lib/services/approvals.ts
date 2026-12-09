@@ -25,6 +25,25 @@ export interface ConsolidatedActionPayload {
   isHalfTon?: boolean;
 }
 
+/** Fila `consolidated` con el mismo número y sucursal (Datos técnicos, superadmin). */
+export interface ConsolidatedFamilyRow {
+  id: string;
+  consNumber: string;
+  type: string | null;
+  carrier: string | null;
+  date: string;
+  createdAt: string;
+  active: boolean;
+  shipments: number;
+  chargeShipments: number;
+  isTarget: boolean;
+}
+
+export async function getConsolidatedFamily(consolidatedId: string): Promise<ConsolidatedFamilyRow[]> {
+  const { data } = await axiosConfig.get(`/approvals/consolidated/${consolidatedId}/family`);
+  return data;
+}
+
 /** Guías del consolidado para el diálogo "Cambiar tipo". */
 export interface ConsolidatedTypeOptions {
   consNumber: string;
@@ -72,6 +91,8 @@ export interface ApprovalImpact {
   subsidiaryName?: string;
   summary?: ConsolidatedPlanSummary;
   warnings?: string[];
+  /** Borrar: otros consolidados activos con el mismo número que NO se eliminan. */
+  siblings?: { id: string; shipments: number; chargeShipments: number }[];
   change?: { from: string; to: string } | null;
   // Solo al deshacer una devolución:
   trackingNumber?: string;
