@@ -32,7 +32,7 @@ import { useUiStore } from "@/store/ui.store"
 import { ensureClientMeta } from "@/lib/client-meta"
 import { initOfflineSync } from "@/lib/offline/sync"
 import { useOfflineStore } from "@/lib/offline/offline-store"
-import { WifiOff, CloudUpload, MapPin, Search, Plus, Gauge, HeadsetIcon, Inbox, KanbanSquare, PlusCircle, MoreVertical, Wrench } from "lucide-react"
+import { WifiOff, CloudUpload, MapPin, Search, Plus, Gauge, HeadsetIcon, Inbox, KanbanSquare, PlusCircle, MoreVertical, Wrench, PackageX } from "lucide-react"
 
 /** Roles que pueden ver el Tablero (gestión) de Soporte. */
 const SUPPORT_ADMIN_ROLES = ["admin", "superadmin", "superamin", "owner"]
@@ -60,6 +60,7 @@ const ROUTE_TITLES: Record<string, string> = {
   "/operaciones/inventarios/nuevo": "Nuevo inventario",
   "/operaciones/desembarques/nuevo": "Nuevo desembarque",
   "/operaciones/consolidados": "Consolidados",
+  "/operaciones/eliminar-paquetes": "Eliminar paquetes",
   "/operaciones/monitoreo": "Monitoreo",
   "/operaciones/pagos-fedex": "Pagos a FedEx",
   "/operaciones/recepcion-bodega": "Recepción en Bodega",
@@ -334,6 +335,23 @@ export function AppLayout({ children }: AppLayoutProps) {
                   </Tooltip>
                 )}
 
+                {isSuperAdmin && (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-9 w-9 rounded-full hover:bg-muted"
+                        onClick={() => router.push("/operaciones/eliminar-paquetes")}
+                        aria-label="Eliminar paquetes"
+                      >
+                        <PackageX className="h-5 w-5" />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>Eliminar paquetes · guías y cargas F2</TooltipContent>
+                  </Tooltip>
+                )}
+
                 <TasksTray />
                 <ApprovalTray />
                 <PoAuthorizationTray />
@@ -363,6 +381,7 @@ export function AppLayout({ children }: AppLayoutProps) {
                       <div className="my-1 border-t" />
                       <p className="px-2 pb-0.5 pt-1 text-xs font-medium text-muted-foreground">Mantenimiento</p>
                       <MobileMenuItem icon={Wrench} label="Corrección de paquetes" onClick={() => { setMobileMenuOpen(false); router.push("/operaciones/correccion-paquetes") }} />
+                      <MobileMenuItem icon={PackageX} label="Eliminar paquetes" onClick={() => { setMobileMenuOpen(false); router.push("/operaciones/eliminar-paquetes") }} />
                     </>
                   )}
                   <div className="my-1 border-t" />

@@ -3,8 +3,9 @@
 import { useMemo, useState } from "react";
 import {
   Bell, CheckCheck, LogIn, LogOut, PackageCheck, PackageMinus, Truck,
-  Undo2, ClipboardList, Warehouse, Boxes, ArrowRightLeft, Activity, Monitor, MapPin,
+  Undo2, ClipboardList, Warehouse, Boxes, ArrowRightLeft, Activity, Monitor, MapPin, PackageX,
 } from "lucide-react";
+import Link from "next/link";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -44,6 +45,7 @@ const MODULE_STYLE: Record<string, Style> = {
   traslados: { icon: ArrowRightLeft, iconBg: "bg-gradient-to-br from-blue-500 to-indigo-500", chip: "bg-blue-100 text-blue-700", accent: "border-l-blue-500", tint: "bg-blue-50/70" },
   bodega: { icon: Warehouse, iconBg: "bg-gradient-to-br from-teal-500 to-emerald-500", chip: "bg-teal-100 text-teal-700", accent: "border-l-teal-500", tint: "bg-teal-50/70" },
   dhl: { icon: Truck, iconBg: "bg-gradient-to-br from-yellow-500 to-amber-600", chip: "bg-amber-100 text-amber-700", accent: "border-l-amber-500", tint: "bg-amber-50/70" },
+  paquetes_eliminados: { icon: PackageX, iconBg: "bg-gradient-to-br from-red-600 to-rose-600", chip: "bg-red-100 text-red-700", accent: "border-l-red-600", tint: "bg-red-50/70" },
   auth: { icon: LogIn, iconBg: "bg-gradient-to-br from-violet-500 to-indigo-500", chip: "bg-violet-100 text-violet-700", accent: "border-l-violet-500", tint: "bg-violet-50/70" },
   default: { icon: Activity, iconBg: "bg-gradient-to-br from-slate-500 to-slate-600", chip: "bg-slate-100 text-slate-700", accent: "border-l-slate-400", tint: "bg-slate-50/70" },
 };
@@ -52,8 +54,8 @@ const styleFor = (n: NotificationItem) => MODULE_STYLE[n.module] || MODULE_STYLE
 function Row({ n }: { n: NotificationItem }) {
   const s = styleFor(n);
   const Icon = n.kind === "session" ? (n.message.includes("cerró") ? LogOut : LogIn) : s.icon;
-  return (
-    <div className={cn("flex gap-3 border-l-2 px-3 py-2.5 transition-colors", n.read ? "border-l-transparent hover:bg-muted/40" : cn(s.accent, s.tint))}>
+  const body = (
+    <div className={cn("flex gap-3 border-l-2 px-3 py-2.5 transition-colors", n.read ? "border-l-transparent hover:bg-muted/40" : cn(s.accent, s.tint), n.link && "hover:bg-muted/60")}>
       <span className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-full text-white shadow-sm", s.iconBg)}>
         <Icon className="h-4 w-4" />
       </span>
@@ -72,6 +74,14 @@ function Row({ n }: { n: NotificationItem }) {
       </div>
       {!n.read && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-gradient-to-br from-indigo-500 to-fuchsia-500" />}
     </div>
+  );
+  // Solo rutas internas: el enlace lo arma el backend, nunca el texto de la notificación.
+  return n.link?.startsWith("/") ? (
+    <Link href={n.link} className="block">
+      {body}
+    </Link>
+  ) : (
+    body
   );
 }
 
