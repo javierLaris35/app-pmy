@@ -18,7 +18,7 @@ interface DateRangeFilterProps {
 /**
  * Periodo compacto para el OperationHeader: flechas para ir semana por semana (lun–dom, como el
  * selector de semana) y, al centro, el rango ("19 oct – 25 oct") que abre Desde/Hasta y los atajos
- * Hoy / Ayer / Semana / Mes. Mide lo mismo que los demás controles del header (h-10).
+ * Hoy / Ayer / Semana / Mes. En el header mide 36 px, como los demás controles (regla .header-actions).
  */
 export function DateRangeFilter({ value, onChange, disabled }: DateRangeFilterProps) {
   const [open, setOpen] = React.useState(false);
@@ -29,7 +29,7 @@ export function DateRangeFilter({ value, onChange, disabled }: DateRangeFilterPr
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <div className="inline-flex h-10 items-center rounded-md border bg-background">
+      <div data-header-group className="inline-flex h-10 items-center rounded-md border bg-background">
         <Button
           variant="ghost"
           size="icon"

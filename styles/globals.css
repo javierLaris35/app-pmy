@@ -222,3 +222,22 @@ Parece salir de los redondeados de la modal  */
   background: hsl(var(--background));
   border-radius: 0 0 8px 0; /* Redondear esquina inferior derecha */
 }
+/*
+ * Encabezado de pantalla (OperationHeader → AppLayout): todo control mide 36 px (h-9),
+ * venga con el tamaño que venga (Button default/sm, Input, Select, SucursalSelector…).
+ * Los grupos (role="group" o data-header-group: semana ‹ › , Zona/Sucursal, Kanban/Lista)
+ * miden 36 px por fuera y sus botones se estiran dentro. Fuera del encabezado nada cambia.
+ */
+.header-actions :is(button, a[class*="h-"], [role="combobox"], input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"])) {
+  height: 2.25rem;
+}
+.header-actions :is(button, a)[class*="w-10"] {
+  width: 2.25rem;
+}
+.header-actions :is([role="group"], [data-header-group]) {
+  height: 2.25rem;
+}
+.header-actions :is([role="group"], [data-header-group]) :is(button, a, [role="combobox"], input) {
+  height: auto;
+  align-self: stretch;
+}

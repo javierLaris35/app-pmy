@@ -14,7 +14,7 @@ export function WeekRangePicker({ value, onChange, disabled }: WeekRangePickerPr
   const current = isCurrentWeek(value);
 
   return (
-    <div className="inline-flex items-center gap-1 rounded-lg border bg-background p-0.5">
+    <div data-header-group className="inline-flex items-center gap-1 rounded-lg border bg-background p-0.5">
       <Button
         variant="ghost"
         size="icon"

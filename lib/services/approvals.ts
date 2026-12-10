@@ -23,6 +23,8 @@ export interface ConsolidatedActionPayload {
   targetConsolidatedId?: string;
   destConsNumber?: string;
   isHalfTon?: boolean;
+  /** Borrar: qué pasa con cada devolución activa (mover a donde vive la guía o borrarla). */
+  devolutions?: Record<string, DevolutionResolution>;
 }
 
 /** Fila `consolidated` con el mismo número y sucursal (Datos técnicos, superadmin). */
@@ -70,6 +72,47 @@ export interface ConsolidatedPlanSummary {
   amountAfter: number;
 }
 
+/** Consolidado activo donde vive hoy la guía de una devolución (a donde se puede mover). */
+export interface DevolutionDestination {
+  consolidatedId: string;
+  consNumber: string;
+  date: string | null;
+  subsidiaryId: string | null;
+  kind: "shipment" | "charge_shipment";
+  packageId: string;
+}
+
+/** Devolución activa de una guía que se va a borrar: se mueve o se borra (con copia). */
+export interface ActiveDevolution {
+  id: string;
+  trackingNumber: string;
+  date: string | null;
+  reason: string | null;
+  options: DevolutionDestination[];
+  /** consolidatedId sugerido; null = la guía ya no existe en ningún activo (solo se puede borrar). */
+  suggested: string | null;
+}
+
+export type DevolutionResolution = { action: "move"; consolidatedId: string } | { action: "delete" };
+
+/** Borrado definitivo de un consolidado: qué se borra, qué se conserva y si algo lo bloquea. */
+export interface ConsolidatedDeletionPreview {
+  consolidatedId: string;
+  consNumber: string;
+  subsidiaryId: string | null;
+  subsidiaryName: string | null;
+  date: string | null;
+  counts: {
+    shipments: number; chargeShipments: number; charges: number; events: number; inventories: number;
+    dispatched: number; incomes: number; annulledAmount: number; activeDevolutions: number; others: number;
+  };
+  blocked: string | null;
+  warnings: string[];
+  deleted: string[];
+  kept: string[];
+  devolutions: ActiveDevolution[];
+}
+
 export interface ApprovalImpact {
   type: ApprovalType;
   targetId: string;
@@ -94,6 +137,8 @@ export interface ApprovalImpact {
   /** Borrar: otros consolidados activos con el mismo número que NO se eliminan. */
   siblings?: { id: string; shipments: number; chargeShipments: number }[];
   change?: { from: string; to: string } | null;
+  /** Borrar consolidado: borrado definitivo. */
+  deletion?: ConsolidatedDeletionPreview;
   // Solo al deshacer una devolución:
   trackingNumber?: string;
   records?: { kind: "shipment" | "charge"; id: string; consNumber: string | null; currentStatus: string; toStatus: string; willRevert: boolean }[];

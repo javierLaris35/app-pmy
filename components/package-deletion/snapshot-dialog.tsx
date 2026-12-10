@@ -6,7 +6,7 @@ import { Archive, Check, Copy, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import { getDeletionHistoryItem, TABLE_LABELS, type DeletionLogItem } from "@/lib/services/package-deletion";
+import { getDeletionHistoryItem, tableLabel, type DeletionLogItem } from "@/lib/services/package-deletion";
 
 const cell = (v: unknown) => {
   if (v === null || v === undefined) return <span className="text-muted-foreground">NULL</span>;
@@ -16,6 +16,9 @@ const cell = (v: unknown) => {
 };
 
 /** Respaldo de un registro eliminado: una pestaña por tabla, cada fila como lista campo → valor. */
+/** Un consolidado trae miles de filas (eventos): se pintan solo las primeras. */
+const MAX_ROWS = 50;
+
 export function SnapshotDialog({ logId, onClose }: { logId: string | null; onClose: () => void }) {
   const [item, setItem] = useState<DeletionLogItem | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -76,12 +79,15 @@ export function SnapshotDialog({ logId, onClose }: { logId: string | null; onClo
                   onClick={() => setTab(key)}
                   className={cn("rounded-sm px-3 py-1", tab === key ? "bg-background font-medium shadow-sm" : "text-muted-foreground hover:text-foreground")}
                 >
-                  {TABLE_LABELS[key] ?? key}
+                  {tableLabel(key)}
                   {key !== item.packageType && ` (${list.length})`}
                 </button>
               ))}
             </div>
-            {rows.map((row, i) => (
+            {rows.length > MAX_ROWS && (
+              <p className="text-xs text-muted-foreground">Se muestran {MAX_ROWS} de {rows.length.toLocaleString("es-MX")}. Todas vienen en «Copiar JSON».</p>
+            )}
+            {rows.slice(0, MAX_ROWS).map((row, i) => (
               <div key={i} className="overflow-hidden rounded-xl border">
                 <table className="w-full text-sm">
                   <tbody className="divide-y">

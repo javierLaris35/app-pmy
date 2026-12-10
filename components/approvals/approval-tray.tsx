@@ -2,8 +2,9 @@
 
 import { PmySpinner } from "@/components/ui/pmy-loader";
 import { useState } from "react";
-import { Inbox, Check, X} from "lucide-react";
+import { Inbox, Check, Trash2, X } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { resolutionSummary } from "./devolution-resolver";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Textarea } from "@/components/ui/textarea";
@@ -117,6 +118,16 @@ export function ApprovalTray() {
                       {(s!.incomes ?? []).length > 0 && <li>Se reactivan {s!.incomes!.length} ingreso(s)</li>}
                     </ul>
                   )}
+                  {r.type === "delete_consolidado" && s?.deletion && (
+                    <div className="mt-1 rounded-md bg-rose-50 px-2 py-1.5 text-[12px] text-rose-800">
+                      <p className="font-semibold">Se borra definitivamente (queda copia en el Historial)</p>
+                      <p>{s.deletion.deleted.slice(1).join(" · ") || "Solo el consolidado"}</p>
+                      {s.deletion.warnings.map((w) => <p key={w} className="text-amber-700">⚠ {w}</p>)}
+                      {(s.deletion.devolutions ?? []).length > 0 && (
+                        <p className="text-amber-700">Devoluciones: {resolutionSummary(s.deletion.devolutions, r.payload?.devolutions ?? {}).join(" · ") || "sin decidir"}</p>
+                      )}
+                    </div>
+                  )}
                   {r.executionError && (
                     <p className="mt-1 rounded bg-rose-50 px-2 py-1 text-[12px] text-rose-700">No se pudo aplicar: {r.executionError}</p>
                   )}
@@ -140,9 +151,15 @@ export function ApprovalTray() {
                     </div>
                   ) : (
                     <div className="mt-2 flex gap-2">
-                      <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700" disabled={busyId === r.id} onClick={() => doApprove(r)}>
-                        {busyId === r.id ? <PmySpinner className="h-4 w-4" /> : <><Check className="mr-1 h-4 w-4" /> Aprobar</>}
-                      </Button>
+                      {r.type === "delete_consolidado" ? (
+                        <Button size="sm" variant="destructive" disabled={busyId === r.id} onClick={() => doApprove(r)}>
+                          {busyId === r.id ? <PmySpinner className="h-4 w-4" /> : <><Trash2 className="mr-1 h-4 w-4" /> Autorizar y borrar</>}
+                        </Button>
+                      ) : (
+                        <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700" disabled={busyId === r.id} onClick={() => doApprove(r)}>
+                          {busyId === r.id ? <PmySpinner className="h-4 w-4" /> : <><Check className="mr-1 h-4 w-4" /> Aprobar</>}
+                        </Button>
+                      )}
                       <Button size="sm" variant="outline" onClick={() => setRejecting(r.id)}><X className="mr-1 h-4 w-4" /> Rechazar</Button>
                     </div>
                   )}

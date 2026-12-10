@@ -1,9 +1,12 @@
 import { axiosConfig } from "../axios-config";
+import type { ConsolidatedDeletionPreview, DevolutionResolution } from "./approvals";
 
 /** "Eliminar paquetes" (solo superadmin). */
 
 export type PackageType = "shipment" | "charge_shipment";
 export type PackageTypeFilter = PackageType | "all";
+/** Tipo de registro en el Historial (también consolidados borrados). */
+export type DeletedType = PackageType | "consolidated";
 
 export interface DeletionEvent {
   status: string;
@@ -66,7 +69,7 @@ export interface DeletionSummary {
 
 export interface DeletionLogItem {
   id: string;
-  packageType: PackageType;
+  packageType: DeletedType;
   packageId: string;
   trackingNumber: string;
   consolidatedId: string | null;
@@ -87,13 +90,18 @@ export interface DeletionHistory {
   total: number;
   page: number;
   limit: number;
-  totals: { shipments: number; chargeShipments: number; annulledAmount: number };
+  totals: { shipments: number; chargeShipments: number; consolidated: number; annulledAmount: number };
 }
 
 /** Nombre en llano de cada tabla del respaldo (espejo de las reglas del backend). */
 export const TABLE_LABELS: Record<string, string> = {
+  consolidated: "Consolidado",
   shipment: "Paquete",
   charge_shipment: "Guía de carga",
+  charge: "Carga",
+  ops_alert: "Alertas",
+  "devolution:cons": "Devoluciones deshechas",
+  "income:annul:charge": "Ingreso de carga anulado",
   "devolution:delete": "Devoluciones deshechas",
   "package_dispatch_history:delete": "Salida a ruta",
   "package_dispatch_change:delete": "Cambios en salida",
@@ -132,7 +140,14 @@ export async function executeDeletion(body: {
   return data;
 }
 
-export async function getDeletionHistory(params: { from?: string; to?: string; q?: string; page?: number; limit?: number }): Promise<DeletionHistory> {
+/** Etiqueta de una tabla del respaldo (los consolidados añaden ":shipment" / ":charge_shipment"). */
+export function tableLabel(key: string): string {
+  const m = key.match(/^(.*):(shipment|charge_shipment)$/);
+  if (m && TABLE_LABELS[m[1]]) return `${TABLE_LABELS[m[1]]} · ${m[2] === "shipment" ? "paquetes" : "guías de carga"}`;
+  return TABLE_LABELS[key] ?? key;
+}
+
+export async function getDeletionHistory(params: { from?: string; to?: string; q?: string; type?: string; page?: number; limit?: number }): Promise<DeletionHistory> {
   const { data } = await axiosConfig.get("/package-deletion/history", { params });
   return data;
 }
@@ -140,4 +155,28 @@ export async function getDeletionHistory(params: { from?: string; to?: string; q
 export async function getDeletionHistoryItem(id: string): Promise<DeletionLogItem> {
   const { data } = await axiosConfig.get(`/package-deletion/history/${id}`);
   return data;
+}
+
+// ───────────── Consolidados dados de baja (purga) ─────────────
+
+/** Consolidado dado de baja con lo que pasaría al purgarlo y cuándo/quién lo dio de baja. */
+export type InactiveConsolidated = ConsolidatedDeletionPreview & { removedAt: string | null; removedBy: string | null };
+
+export async function getInactiveConsolidated(): Promise<InactiveConsolidated[]> {
+  const { data } = await axiosConfig.get("/package-deletion/consolidated/inactive", { timeout: 3 * 60_000 });
+  return data;
+}
+
+export async function purgeConsolidated(body: { ids: string[]; reason: string; devolutions?: Record<string, DevolutionResolution> }): Promise<{
+  deleted: number;
+  total: number;
+  results: { id: string; consNumber?: string; ok: boolean; error?: string; logId?: string; summary?: DeletionSummary }[];
+}> {
+  const { data } = await axiosConfig.post("/package-deletion/consolidated/purge", body, { timeout: 10 * 60_000 });
+  return data;
+}
+
+export async function getInactiveConsolidatedCount(): Promise<number> {
+  const { data } = await axiosConfig.get("/package-deletion/consolidated/inactive/count");
+  return Number(data?.count ?? 0);
 }
