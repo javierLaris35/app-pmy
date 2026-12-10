@@ -208,7 +208,7 @@ export function AppLayout({ children }: AppLayoutProps) {
             {hActions && (
               // Abajo de 2xl: renglón propio que se acomoda en varias líneas, alineado a la derecha.
               // Sirve si la pantalla manda sus acciones sueltas (fragmento) o dentro de un div.
-              <div className="order-last flex w-full min-w-0 flex-wrap items-center justify-end gap-2 2xl:order-none 2xl:w-auto 2xl:shrink-0 2xl:flex-nowrap [&>div]:flex-wrap [&>div]:justify-end 2xl:[&>div]:flex-nowrap">
+              <div className="header-actions order-last flex w-full min-w-0 flex-wrap items-center justify-end gap-2 2xl:order-none 2xl:w-auto 2xl:shrink-0 2xl:flex-nowrap [&>div]:flex-wrap [&>div]:justify-end 2xl:[&>div]:flex-nowrap">
                 {hActions}
               </div>
             )}

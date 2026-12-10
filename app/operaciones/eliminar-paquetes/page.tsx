@@ -3,7 +3,7 @@
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { format, startOfMonth } from "date-fns";
-import { ArrowLeft, Check, CheckCircle2, History, PackageX, RotateCcw, Search, Trash2, X } from "lucide-react";
+import { ArchiveX, ArrowLeft, Check, CheckCircle2, History, PackageX, RotateCcw, Search, Trash2, X } from "lucide-react";
 import { AppLayout } from "@/components/app-layout";
 import { OperationHeader } from "@/components/shared/operation-header";
 import { SucursalSelector } from "@/components/sucursal-selector";
@@ -15,26 +15,40 @@ import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import type { UserRole } from "@/lib/types";
 import { copyLabels, money } from "@/lib/package-deletion/groups";
-import { executeDeletion, previewDeletion, type DeletionPreview, type DeletionResultItem, type PackageType } from "@/lib/services/package-deletion";
+import { executeDeletion, getInactiveConsolidatedCount, previewDeletion, type DeletionPreview, type DeletionResultItem, type PackageType } from "@/lib/services/package-deletion";
+import { InactiveConsolidatedView } from "@/components/package-deletion/inactive-consolidated-view";
 import { ScanBox } from "@/components/package-deletion/scan-box";
 import { DetailPanel, ResultGroups, ScanSummary, TypeBadge } from "@/components/package-deletion/deletion-results";
 import { ConfirmDeletionSheet } from "@/components/package-deletion/confirm-deletion-sheet";
 import { DeletionHistoryView } from "@/components/package-deletion/deletion-history-view";
 
 const TYPE_LABEL: Record<PackageType, string> = { shipment: "Paquete", charge_shipment: "Guía de carga F2" };
+const HISTORY_TYPES = [
+  { value: "consolidated", label: "Consolidado" },
+  { value: "shipment", label: "Paquete" },
+  { value: "charge_shipment", label: "Guía de carga F2" },
+];
 
-/** `?view=history` (el enlace de la notificación) abre directo el Historial. */
-function ViewFromUrl({ onHistory }: { onHistory: () => void }) {
+type View = "search" | "history" | "inactive";
+
+/** `?view=history` (el enlace de la notificación) abre directo el Historial; `?view=inactive`, los dados de baja. */
+function ViewFromUrl({ onView }: { onView: (v: View) => void }) {
   const view = useSearchParams().get("view");
   useEffect(() => {
-    if (view === "history") onHistory();
-  }, [view, onHistory]);
+    if (view === "history" || view === "inactive") onView(view);
+  }, [view, onView]);
   return null;
 }
 
 function EliminarPaquetes() {
-  const [view, setView] = useState<"search" | "history">("search");
-  const showHistory = useCallback(() => setView("history"), []);
+  const [view, setView] = useState<View>("search");
+  const changeView = useCallback((v: View) => setView(v), []);
+  const [inactiveCount, setInactiveCount] = useState<number | null>(null);
+  const [historyTypes, setHistoryTypes] = useState<string[]>([]);
+
+  useEffect(() => {
+    getInactiveConsolidatedCount().then(setInactiveCount).catch(() => setInactiveCount(null));
+  }, []);
 
   // Búsqueda
   const [types, setTypes] = useState<string[]>([]);
@@ -129,6 +143,38 @@ function EliminarPaquetes() {
   };
 
   const isHistory = view === "history";
+  const isInactive = view === "inactive";
+  const inactiveButton = (
+    <Button variant="outline" size="sm" className="h-9 gap-2" onClick={() => setView("inactive")}>
+      <ArchiveX className="h-4 w-4" />
+      Dados de baja
+      {!!inactiveCount && <span className="rounded-full bg-red-100 px-1.5 text-xs font-semibold text-red-700">{inactiveCount}</span>}
+    </Button>
+  );
+  const historyButton = (
+    <Button variant="outline" size="sm" className="h-9 gap-2" onClick={() => setView("history")}>
+      <History className="h-4 w-4" />
+      Historial
+    </Button>
+  );
+  const backButton = (
+    <Button variant="outline" size="sm" className="h-9 gap-2" onClick={() => setView("search")}>
+      <ArrowLeft className="h-4 w-4" />
+      Volver a eliminar
+    </Button>
+  );
+  const subsidiaryFilter = (
+    <div className="flex items-center gap-1">
+      <div className="w-[220px]">
+        <SucursalSelector value={subsidiaryId} autoSelectDefault={false} onValueChange={(v) => setSubsidiaryId(typeof v === "string" ? v : "")} />
+      </div>
+      {subsidiaryId && (
+        <Button variant="ghost" size="icon" className="h-9 w-9" onClick={() => setSubsidiaryId("")} aria-label="Todas las sucursales" title="Todas las sucursales">
+          <X className="h-4 w-4" />
+        </Button>
+      )}
+    </div>
+  );
   const sel = {
     shipments: selectedRows.filter((r) => r.type === "shipment").length,
     charges: selectedRows.filter((r) => r.type === "charge_shipment").length,
@@ -138,14 +184,18 @@ function EliminarPaquetes() {
   return (
     <AppLayout>
       <Suspense fallback={null}>
-        <ViewFromUrl onHistory={showHistory} />
+        <ViewFromUrl onView={changeView} />
       </Suspense>
       <div className="space-y-4">
         <OperationHeader
-          icon={isHistory ? History : PackageX}
-          title={isHistory ? "Historial de paquetes eliminados" : "Eliminar paquetes"}
+          icon={isHistory ? History : isInactive ? ArchiveX : PackageX}
+          title={isHistory ? "Historial de eliminados" : isInactive ? "Consolidados dados de baja" : "Eliminar paquetes"}
           description={
-            isHistory ? "Quién eliminó qué, cuándo y por qué, con el respaldo de cada registro" : "Borra paquetes o guías de carga (F2) y todo lo que depende de ellos"
+            isHistory
+              ? "Paquetes, guías de carga y consolidados borrados: quién, cuándo, por qué y su copia"
+              : isInactive
+                ? "Eliminados antes del borrado definitivo; siguen en la base"
+                : "Borra paquetes o guías de carga (F2) y todo lo que depende de ellos"
           }
           titleAccessory={
             <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-medium text-red-700 ring-1 ring-inset ring-red-600/20">
@@ -153,43 +203,39 @@ function EliminarPaquetes() {
             </span>
           }
           actions={
-            isHistory ? (
+            isInactive ? (
               <div className="flex flex-wrap items-center gap-2">
-                <Button variant="outline" size="sm" className="h-9 gap-2" onClick={() => setView("search")}>
-                  <ArrowLeft className="h-4 w-4" />
-                  Volver a eliminar
-                </Button>
+                {backButton}
+                {subsidiaryFilter}
+                {historyButton}
+              </div>
+            ) : isHistory ? (
+              <div className="flex flex-wrap items-center gap-2">
+                {backButton}
+                <FilterChip title="Tipo" options={HISTORY_TYPES} selected={historyTypes} onChange={setHistoryTypes} searchable={false} align="end" />
                 <div className="relative">
                   <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                   <Input className="h-9 w-[220px] pl-8" placeholder="Buscar guía o consolidado…" value={q} onChange={(e) => setQ(e.target.value)} />
                 </div>
                 <Input type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} className="h-9 w-[140px]" aria-label="Desde" />
                 <Input type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} className="h-9 w-[140px]" aria-label="Hasta" />
+                {inactiveButton}
               </div>
             ) : (
               <div className="flex flex-wrap items-center gap-2">
-                <FilterChip title="Tipo" options={typeOptions} selected={types} onChange={setTypes} searchable={false} align="end" className="h-9" />
-                <div className="flex items-center gap-1">
-                  <div className="w-[220px]">
-                    <SucursalSelector value={subsidiaryId} autoSelectDefault={false} onValueChange={(v) => setSubsidiaryId(typeof v === "string" ? v : "")} />
-                  </div>
-                  {subsidiaryId && (
-                    <Button variant="ghost" size="icon" className="h-9 w-9" onClick={() => setSubsidiaryId("")} aria-label="Todas las sucursales" title="Todas las sucursales">
-                      <X className="h-4 w-4" />
-                    </Button>
-                  )}
-                </div>
-                <Button variant="outline" size="sm" className="h-9 gap-2" onClick={() => setView("history")}>
-                  <History className="h-4 w-4" />
-                  Historial
-                </Button>
+                <FilterChip title="Tipo" options={typeOptions} selected={types} onChange={setTypes} searchable={false} align="end" />
+                {subsidiaryFilter}
+                {inactiveButton}
+                {historyButton}
               </div>
             )
           }
         />
 
         {isHistory ? (
-          <DeletionHistoryView from={from} to={to} q={q} />
+          <DeletionHistoryView from={from} to={to} q={q} types={historyTypes} />
+        ) : isInactive ? (
+          <InactiveConsolidatedView subsidiaryId={subsidiaryId} onLoaded={setInactiveCount} onShowHistory={() => setView("history")} />
         ) : results ? (
           <div className="space-y-4">
             {(() => {

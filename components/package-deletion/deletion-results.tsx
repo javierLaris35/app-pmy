@@ -15,7 +15,10 @@ import type { DeletionPreview, DeletionRow, PackageType } from "@/lib/services/p
 const fmtDay = (d?: string | null) => (d ? format(new Date(d), "dd/MM/yyyy") : "—");
 const fmtShort = (d?: string | null) => (d ? format(new Date(d), "dd/MM HH:mm") : "—");
 
-export function TypeBadge({ type }: { type: PackageType }) {
+export function TypeBadge({ type }: { type: PackageType | "consolidated" }) {
+  if (type === "consolidated") {
+    return <span className="whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] font-medium bg-violet-50 text-violet-700 dark:bg-violet-950/40 dark:text-violet-300">Consolidado</span>;
+  }
   return type === "charge_shipment" ? (
     <span className="whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] font-medium bg-orange-50 text-orange-700 dark:bg-orange-950/40 dark:text-orange-300">Guía de carga F2</span>
   ) : (

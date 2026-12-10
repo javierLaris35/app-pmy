@@ -21,21 +21,22 @@ function Metric({ label, value, tone }: { label: string; value: string; tone?: s
 }
 
 /** Historial de eliminaciones. Los filtros (fechas, búsqueda) viven en el header de la página. */
-export function DeletionHistoryView({ from, to, q }: { from: string; to: string; q: string }) {
+export function DeletionHistoryView({ from, to, q, types = [] }: { from: string; to: string; q: string; types?: string[] }) {
   const [data, setData] = useState<DeletionHistory | null>(null);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [logId, setLogId] = useState<string | null>(null);
 
-  useEffect(() => setPage(1), [from, to, q]);
+  const type = types.join(",");
+  useEffect(() => setPage(1), [from, to, q, type]);
 
   useEffect(() => {
     let alive = true;
     setLoading(true);
     setError(null);
     const t = setTimeout(() => {
-      getDeletionHistory({ from: from || undefined, to: to || undefined, q: q || undefined, page, limit: PAGE })
+      getDeletionHistory({ from: from || undefined, to: to || undefined, q: q || undefined, type: type || undefined, page, limit: PAGE })
         .then((d) => alive && setData(d))
         .catch(() => alive && setError("No se pudo cargar el historial."))
         .finally(() => alive && setLoading(false));
@@ -44,7 +45,7 @@ export function DeletionHistoryView({ from, to, q }: { from: string; to: string;
       alive = false;
       clearTimeout(t);
     };
-  }, [from, to, q, page]);
+  }, [from, to, q, type, page]);
 
   const pages = data ? Math.max(1, Math.ceil(data.total / data.limit)) : 1;
   const first = data && data.total ? (data.page - 1) * data.limit + 1 : 0;
@@ -52,8 +53,9 @@ export function DeletionHistoryView({ from, to, q }: { from: string; to: string;
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
         <Metric label="Eliminados en el periodo" value={data ? String(data.total) : "—"} />
+        <Metric label="Consolidados" value={data ? String(data.totals.consolidated ?? 0) : "—"} />
         <Metric label="Paquetes" value={data ? String(data.totals.shipments) : "—"} />
         <Metric label="Guías de carga F2" value={data ? String(data.totals.chargeShipments) : "—"} />
         <Metric label="Ingresos anulados" value={data ? money(data.totals.annulledAmount) : "—"} tone={data?.totals.annulledAmount ? "text-amber-600" : ""} />
@@ -74,6 +76,7 @@ export function DeletionHistoryView({ from, to, q }: { from: string; to: string;
               <th className="px-3 py-2 font-medium">Tipo</th>
               <th className="px-3 py-2 font-medium">Guía</th>
               <th className="px-3 py-2 font-medium">Consolidado</th>
+              <th className="px-3 py-2 font-medium">Qué se borró</th>
               <th className="px-3 py-2 font-medium">Sucursal</th>
               <th className="px-3 py-2 font-medium">Eliminó</th>
               <th className="px-3 py-2 font-medium">Motivo</th>
@@ -87,8 +90,9 @@ export function DeletionHistoryView({ from, to, q }: { from: string; to: string;
                 <td className="px-3 py-2">
                   <TypeBadge type={h.packageType} />
                 </td>
-                <td className="px-3 py-2 font-mono text-xs">{h.trackingNumber}</td>
+                <td className="px-3 py-2 font-mono text-xs">{h.packageType === "consolidated" ? "—" : h.trackingNumber}</td>
                 <td className="px-3 py-2 font-mono text-xs">{h.consNumber ?? "—"}</td>
+                <td className="max-w-[260px] truncate px-3 py-2 text-muted-foreground" title={h.summary?.dependencies}>{h.summary?.dependencies ?? "—"}</td>
                 <td className="whitespace-nowrap px-3 py-2">{h.subsidiaryName ?? "—"}</td>
                 <td className="whitespace-nowrap px-3 py-2">{h.deletedByName ?? "—"}</td>
                 <td className="max-w-[320px] truncate px-3 py-2 text-muted-foreground" title={h.reason}>
@@ -104,7 +108,7 @@ export function DeletionHistoryView({ from, to, q }: { from: string; to: string;
             ))}
             {data && data.items.length === 0 && (
               <tr>
-                <td colSpan={8} className="px-3 py-10 text-center text-muted-foreground">
+                <td colSpan={9} className="px-3 py-10 text-center text-muted-foreground">
                   No hay eliminaciones en este periodo.
                 </td>
               </tr>
