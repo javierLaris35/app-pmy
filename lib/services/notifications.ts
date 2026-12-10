@@ -16,6 +16,8 @@ export interface NotificationItem {
   location?: string;
   read: boolean;
   kind: "operation" | "session";
+  /** Ruta interna a la que lleva la notificación (si tiene). */
+  link?: string;
 }
 
 export interface NotificationFeed {

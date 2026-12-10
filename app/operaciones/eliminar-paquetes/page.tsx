@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { format, startOfMonth } from "date-fns";
 import { ArrowLeft, Check, CheckCircle2, History, PackageX, RotateCcw, Search, Trash2, X } from "lucide-react";
 import { AppLayout } from "@/components/app-layout";
@@ -22,8 +23,18 @@ import { DeletionHistoryView } from "@/components/package-deletion/deletion-hist
 
 const TYPE_LABEL: Record<PackageType, string> = { shipment: "Paquete", charge_shipment: "Guía de carga F2" };
 
+/** `?view=history` (el enlace de la notificación) abre directo el Historial. */
+function ViewFromUrl({ onHistory }: { onHistory: () => void }) {
+  const view = useSearchParams().get("view");
+  useEffect(() => {
+    if (view === "history") onHistory();
+  }, [view, onHistory]);
+  return null;
+}
+
 function EliminarPaquetes() {
   const [view, setView] = useState<"search" | "history">("search");
+  const showHistory = useCallback(() => setView("history"), []);
 
   // Búsqueda
   const [types, setTypes] = useState<string[]>([]);
@@ -126,6 +137,9 @@ function EliminarPaquetes() {
 
   return (
     <AppLayout>
+      <Suspense fallback={null}>
+        <ViewFromUrl onHistory={showHistory} />
+      </Suspense>
       <div className="space-y-4">
         <OperationHeader
           icon={isHistory ? History : PackageX}

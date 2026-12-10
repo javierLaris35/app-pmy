@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { toast } from "@/lib/toast";
 import {
   LogIn, LogOut, PackageCheck, PackageMinus, Truck, Undo2, ClipboardList,
-  Warehouse, Boxes, ArrowRightLeft, Activity,
+  Warehouse, Boxes, ArrowRightLeft, Activity, PackageX,
 } from "lucide-react";
 import { useNotifications } from "@/hooks/services/notifications/use-notifications";
 import type { NotificationItem } from "@/lib/services/notifications";
@@ -20,6 +20,7 @@ const STYLE: Record<string, { icon: any; grad: string }> = {
   traslados: { icon: ArrowRightLeft, grad: "from-blue-500 to-indigo-500" },
   bodega: { icon: Warehouse, grad: "from-teal-500 to-emerald-500" },
   dhl: { icon: Truck, grad: "from-yellow-500 to-amber-600" },
+  paquetes_eliminados: { icon: PackageX, grad: "from-red-600 to-rose-600" },
   auth: { icon: LogIn, grad: "from-violet-500 to-indigo-500" },
   default: { icon: Activity, grad: "from-slate-500 to-slate-600" },
 };
