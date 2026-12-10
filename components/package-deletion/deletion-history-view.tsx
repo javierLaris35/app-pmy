@@ -5,7 +5,7 @@ import { format } from "date-fns";
 import { Archive, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getDeletionHistory, type DeletionHistory } from "@/lib/services/package-deletion";
-import { TypeBadge } from "./deletion-results-table";
+import { TypeBadge } from "./deletion-results";
 import { SnapshotDialog } from "./snapshot-dialog";
 
 const money = (n: number) => n.toLocaleString("es-MX", { style: "currency", currency: "MXN" });

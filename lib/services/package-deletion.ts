@@ -5,12 +5,20 @@ import { axiosConfig } from "../axios-config";
 export type PackageType = "shipment" | "charge_shipment";
 export type PackageTypeFilter = PackageType | "all";
 
+export interface DeletionEvent {
+  status: string;
+  exceptionCode: string | null;
+  timestamp: string;
+}
+
 export interface DeletionDetails {
   dispatches?: { id: string; trackingNumber: string; routeDate: string | null; createdAt: string; status: string | null; drivers: string | null }[];
   closures?: { id: string; closeDate: string }[];
   inventories?: { id: string; folio: string | null; date: string }[];
   income?: { count: number; total: number; date: string };
-  lastEvent?: { status: string; exceptionCode: string | null; timestamp: string };
+  lastEvent?: DeletionEvent;
+  /** Los últimos movimientos, del más nuevo al más viejo (máx. 3). */
+  recentEvents?: DeletionEvent[];
   devolutions?: { id: string; date: string; reason: string | null }[];
 }
 
