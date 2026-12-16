@@ -5,7 +5,7 @@
  * a partir de la última llegada real y la parada pendiente más cercana, sobre
  * el recorrido por calles (OSRM). La UI siempre la etiqueta como "estimada".
  */
-import type { LiveRoute, LiveStop } from "./live-v2";
+import { dexBreakdown, type LiveRoute, type LiveStop } from "./live-v2";
 
 export type LL = [number, number];
 export interface Leg { g: LL[]; cum: number[]; len: number; durMs: number }
@@ -106,7 +106,7 @@ export function estimateDriver(args: {
 export interface LaneModel {
   start: number;
   end: number;
-  dots: { stopKey: string; at: number; state: LiveStop["state"]; label: string; seq: number }[];
+  dots: { stopKey: string; at: number; state: LiveStop["state"]; label: string; seq: number; dex: string }[];
   gaps: [number, number][];
   noClose: [number, number] | null;
   projection: [number, number] | null;
@@ -120,7 +120,7 @@ export function laneModel(route: LiveRoute, now: number): LaneModel {
   const start = Date.parse(route.startTime || route.createdAt);
   const closeAt = route.routeClosedAt ? Date.parse(route.routeClosedAt) : null;
   const vis = visitedInOrder(route);
-  const dots = vis.map((s, i) => ({ stopKey: s.stopKey, at: Date.parse(s.arrivalAt!), state: s.state, label: s.recipientName || s.recipientAddress || "—", seq: i + 1 }));
+  const dots = vis.map((s, i) => ({ stopKey: s.stopKey, at: Date.parse(s.arrivalAt!), state: s.state, label: s.recipientName || s.recipientAddress || "—", seq: i + 1, dex: dexBreakdown(s.packages).map((d) => d.label).join(", ") }));
   const gaps: [number, number][] = [];
   if (route.phase === "route") {
     for (let i = 1; i < dots.length; i++) if (dots[i].at - dots[i - 1].at > GAP_MIN * MIN) gaps.push([dots[i - 1].at, dots[i].at]);

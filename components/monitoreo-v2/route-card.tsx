@@ -2,7 +2,7 @@
 
 import { cn } from "@/lib/utils";
 import { Info, MessageCircle, Phone, Truck } from "lucide-react";
-import { durLabel, hm, titleCase, vehicleLabel, type LiveRoute } from "@/lib/services/monitoring/live-v2";
+import { dexBreakdown, dexShort, durLabel, hm, titleCase, vehicleLabel, type LivePackage, type LiveRoute } from "@/lib/services/monitoring/live-v2";
 
 /** Fase de la ruta (la ruta termina con su cierre, no con la última entrega). */
 export function PhaseBadge({ route, className }: { route: LiveRoute; className?: string }) {
@@ -30,6 +30,21 @@ export function ProgressBar({ route }: { route: LiveRoute }) {
 }
 
 export type DetailKind = "route" | "vehicle";
+
+/** Qué DEX fueron: chips "DEX08 ×2" (el motivo completo al pasar el mouse, o `full`). */
+export function DexChips({ packages, full, className }: { packages: Pick<LivePackage, "status" | "exceptionCode">[]; full?: boolean; className?: string }) {
+  const list = dexBreakdown(packages);
+  if (!list.length) return null;
+  return (
+    <div className={cn("flex flex-wrap gap-1", className)}>
+      {list.map((d) => (
+        <span key={d.label} title={d.label} className="whitespace-nowrap rounded bg-red-50 px-1.5 py-0.5 text-[10px] font-medium text-red-700 ring-1 ring-inset ring-red-200">
+          {full ? d.label : dexShort(d.label)}{d.n > 1 ? ` ×${d.n}` : ""}
+        </span>
+      ))}
+    </div>
+  );
+}
 
 /** Botón de ícono pequeño (detalle / contacto) dentro de la tarjeta, sin seleccionar la ruta. */
 function IconBtn({ title, onClick, active, className, children }: { title: string; onClick: () => void; active?: boolean; className?: string; children: React.ReactNode }) {
@@ -99,6 +114,7 @@ export function RouteCard({ route, color, selected, onClick, detail, onDetail, o
         <span><b className="text-green-700">{t.delivered}</b> entreg. · <b className="text-red-700">{t.dex}</b> DEX · <b>{t.pending}</b> pend.</span>
         <span className="font-semibold">{t.packages ? Math.round((t.delivered / t.packages) * 100) : 0}%</span>
       </div>
+      {t.dex > 0 && <DexChips packages={route.stops.flatMap((s) => s.packages)} className="mt-1.5" />}
       <div className="mt-2 flex items-center justify-between gap-2">
         <PhaseBadge route={route} />
         {route.phase !== "closed" && route.closeEta && (

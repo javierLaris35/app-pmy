@@ -19,6 +19,10 @@ export interface LivePackage {
   commitDateTime: string | null;
   payment: { amount: number; type: string; status: string } | null;
   recipientPhone: string | null;
+  /** Código FedEx del DEX (08, 03…), si es DEX. */
+  exceptionCode?: string | null;
+  /** Resultado de un intento ANTERIOR a esta salida (guía que se volvió a mandar). */
+  previous?: { status: string; exceptionCode: string | null; at: string } | null;
 }
 
 export interface LiveStop {
@@ -187,6 +191,29 @@ export const STATUS_LABEL: Record<string, string> = {
   retorno_abandono_fedex: "DEX14 · Retorno/abandono",
 };
 export const statusLabel = (s: string) => STATUS_LABEL[s] ?? s.replace(/_/g, " ");
+
+/**
+ * Qué DEX fue: "DEX08 · Cliente no disponible". Usa el código real de FedEx
+ * cuando viene; si no, el que corresponde al motivo. Para lo que no es DEX
+ * devuelve la etiqueta normal.
+ */
+export function dexLabel(status: string, code?: string | null): string {
+  const base = statusLabel(status);
+  const c = String(code ?? "").trim();
+  if (!DEX_STATUSES.has(status) || !c) return base;
+  const reason = base.replace(/^DEX\d+\s·\s/, "");
+  return `DEX${c.padStart(2, "0")} · ${reason}`;
+}
+
+/** Desglose de los DEX de un conjunto de guías: [{ label: "DEX08 · Cliente no disponible", n: 2 }, …]. */
+export function dexBreakdown(pkgs: Pick<LivePackage, "status" | "exceptionCode">[]): { label: string; n: number }[] {
+  const m = new Map<string, number>();
+  for (const p of pkgs) if (DEX_STATUSES.has(p.status)) { const l = dexLabel(p.status, p.exceptionCode); m.set(l, (m.get(l) ?? 0) + 1); }
+  return [...m.entries()].map(([label, n]) => ({ label, n })).sort((a, b) => b.n - a.n || a.label.localeCompare(b.label));
+}
+
+/** "DEX08" — solo el código, para chips compactos. */
+export const dexShort = (label: string) => label.split(" · ")[0];
 
 export const STOP_COLOR: Record<LiveStopState, string> = { done: "#16a34a", dex: "#dc2626", partial: "#f59e0b", pending: "#94a3b8" };
 export const STOP_LABEL: Record<LiveStopState, string> = { done: "Entregada", dex: "DEX", partial: "Parcial", pending: "Pendiente" };

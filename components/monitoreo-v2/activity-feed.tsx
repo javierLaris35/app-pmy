@@ -3,7 +3,7 @@
 import { MessageCircle, Phone } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
-  DEX_STATUSES, hm, statusLabel, titleCase,
+  DEX_STATUSES, dexLabel, hm, titleCase,
   type LiveContact, type LiveEvent, type LiveRoute,
 } from "@/lib/services/monitoring/live-v2";
 
@@ -47,7 +47,7 @@ export function ActivityFeed({ events, contacts, freshIds, routes, colorOf, onPi
           {when(it.at)}
           <span className={cn("mt-1 h-2 w-2 shrink-0 rounded-full", DEX_STATUSES.has(it.e.status) ? "bg-red-600" : "bg-green-600")} />
           <span className="min-w-0 flex-1">
-            <span className="font-medium">{statusLabel(it.e.status)}</span>{" "}{tag(it.e.dispatchId)}
+            <span className="font-medium">{dexLabel(it.e.status, it.e.exceptionCode)}</span>{" "}{tag(it.e.dispatchId)}
             <span className="block truncate text-muted-foreground">{it.e.trackingNumber}{it.e.isCharge ? " · F2" : ""} · {it.e.recipientName} · {it.e.recipientAddress}</span>
           </span>
         </button>

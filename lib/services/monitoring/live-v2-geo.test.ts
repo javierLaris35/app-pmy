@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { along, axisTicks, estimateDriver, laneModel, mkLeg, nextProbableStop, straightLeg, type LL } from "./live-v2-geo";
 import type { LiveRoute, LiveStop } from "./live-v2";
-import { waNumber, waHref, prettyPhone, daysUntil } from "./live-v2";
+import { waNumber, waHref, prettyPhone, daysUntil, dexLabel, dexBreakdown } from "./live-v2";
 import { templatesFor } from "./live-v2-contact";
 
 const T = (hhmm: string) => Date.parse(`2026-12-13T${hhmm}:00Z`);
@@ -134,4 +134,22 @@ describe("eje de horas de los carriles", () => {
     expect(ticks.find((x) => x.dayStart)?.t).toBe(Date.UTC(2026, 11, 14, 7));
   });
   it("rango vacío", () => expect(axisTicks(t0, t0)).toEqual([]));
+});
+
+describe("qué DEX fue", () => {
+  it("usa el código real de FedEx", () => {
+    expect(dexLabel("cliente_no_disponible", "08")).toBe("DEX08 · Cliente no disponible");
+    expect(dexLabel("direccion_incorrecta", "3")).toBe("DEX03 · Dirección incorrecta");
+  });
+  it("sin código, la etiqueta del motivo; lo que no es DEX queda igual", () => {
+    expect(dexLabel("rechazado", null)).toBe("DEX07 · Rechazado");
+    expect(dexLabel("entregado", "08")).toBe("Entregado");
+  });
+  it("desglose por código", () => {
+    const b = dexBreakdown([
+      { status: "cliente_no_disponible", exceptionCode: "08" }, { status: "cliente_no_disponible", exceptionCode: "08" },
+      { status: "direccion_incorrecta", exceptionCode: "03" }, { status: "entregado", exceptionCode: null },
+    ]);
+    expect(b).toEqual([{ label: "DEX08 · Cliente no disponible", n: 2 }, { label: "DEX03 · Dirección incorrecta", n: 1 }]);
+  });
 });

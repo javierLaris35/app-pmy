@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import "leaflet/dist/leaflet.css";
 import type { LiveBoard, LiveStop } from "@/lib/services/monitoring/live-v2";
-import { STOP_COLOR, statusLabel, isFinalStatus, DEX_STATUSES, hm, titleCase, vehicleLabel, prettyPhone } from "@/lib/services/monitoring/live-v2";
+import { STOP_COLOR, dexLabel, isFinalStatus, DEX_STATUSES, hm, titleCase, vehicleLabel, prettyPhone } from "@/lib/services/monitoring/live-v2";
 import { stopLL, type LL } from "@/lib/services/monitoring/live-v2-geo";
 import type { RouteModel } from "./live-tower";
 
@@ -14,7 +14,7 @@ const esc = (s: unknown) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&
 function popupHtml(s: LiveStop, routeId: string) {
   const rows = s.packages.map((p) => {
     const cls = p.status.startsWith("entregado") ? "#15803d" : DEX_STATUSES.has(p.status) ? "#b91c1c" : "#475569";
-    return `<div style="display:flex;justify-content:space-between;gap:12px"><span style="font-family:ui-monospace,monospace">${esc(p.trackingNumber)}${p.isCharge ? " · F2" : ""}</span><span style="color:${cls}">${esc(statusLabel(p.status))}${p.statusAt && isFinalStatus(p.status) ? " " + hm(p.statusAt) : ""}</span></div>`;
+    return `<div style="display:flex;justify-content:space-between;gap:12px"><span style="font-family:ui-monospace,monospace">${esc(p.trackingNumber)}${p.isCharge ? " · F2" : ""}</span><span style="color:${cls}">${esc(dexLabel(p.status, p.exceptionCode))}${p.statusAt && isFinalStatus(p.status) ? " " + hm(p.statusAt) : ""}</span></div>${p.previous ? `<div style="color:#737373;font-size:11px;text-align:right">Intento anterior: ${esc(dexLabel(p.previous.status, p.previous.exceptionCode))}</div>` : ""}`;
   }).join("");
   return `<div style="min-width:230px;font-size:12px"><div style="font-weight:600">${esc(s.recipientName)}</div>
     <div style="color:#737373">${esc(s.recipientAddress)} · CP ${esc(s.recipientZip)}${s.approx ? ' <span style="color:#b45309">(ubicación aprox.)</span>' : ""}</div>

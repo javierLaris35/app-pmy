@@ -7,7 +7,7 @@ import {
   daysUntil, hm, prettyPhone, titleCase, vehicleLabel,
   type LiveContact, type LiveRoute,
 } from "@/lib/services/monitoring/live-v2";
-import { PhaseBadge, type DetailKind } from "./route-card";
+import { DexChips, PhaseBadge, type DetailKind } from "./route-card";
 
 const dmy = (iso: string | null | undefined) =>
   iso ? new Date(iso).toLocaleDateString("es-MX", { timeZone: "America/Hermosillo", day: "2-digit", month: "2-digit", year: "numeric" }) : "—";
@@ -117,6 +117,7 @@ export function DetailPanel({ route, color, kind, contacts, onClose, onContactDr
         <Row label="Guías">
           {t.packages} · <span className="text-green-700">{t.delivered} entreg.</span> · <span className="text-red-700">{t.dex} DEX</span> · {t.pending} pend.
         </Row>
+        {t.dex > 0 && <Row label="DEX"><DexChips packages={route.stops.flatMap((s) => s.packages)} full className="justify-end" /></Row>}
         <Row label="Vencen hoy sin entregar">{t.dueToday ? <span className="text-red-700">{t.dueToday}</span> : "0"}</Row>
         <Row label="Ritmo">{route.paceCompletedPerHour ? `${route.paceCompletedPerHour} paradas/h` : "—"}</Row>
         <Row label="Último escaneo">{hm(route.lastActivityAt) || "—"}</Row>

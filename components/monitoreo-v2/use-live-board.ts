@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import useSWR from "swr";
 import { toast } from "@/lib/toast";
 import {
-  fetchLiveBoard, fetchLiveEvents, DEX_STATUSES, statusLabel, titleCase, hm,
+  fetchLiveBoard, fetchLiveEvents, DEX_STATUSES, dexLabel, titleCase, hm,
   type LiveBoard, type LiveContact, type LiveEvent,
 } from "@/lib/services/monitoring/live-v2";
 
@@ -41,6 +41,8 @@ export function useLiveBoard(subsidiaryId: string, date: string) {
     return [...list.filter((c) => !seen.has(c.id)), ...prev].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 300);
   });
   const sinceRef = useRef<string | undefined>(undefined);
+  /** Ids ya recibidos: FedEx en vivo puede reenviar eventos; solo los nuevos avisan. */
+  const seenRef = useRef(new Set<string>());
   const routeNameRef = useRef(new Map<string, string>());
   useEffect(() => {
     data?.routes.forEach((r) => routeNameRef.current.set(r.id, titleCase(r.routeNames || r.trackingNumber)));
@@ -51,6 +53,7 @@ export function useLiveBoard(subsidiaryId: string, date: string) {
     setEvents([]);
     setContacts([]);
     sinceRef.current = undefined;
+    seenRef.current = new Set();
     let alive = true;
     const tick = async () => {
       try {
@@ -58,16 +61,15 @@ export function useLiveBoard(subsidiaryId: string, date: string) {
         const r = await fetchLiveEvents(subsidiaryId, date, sinceRef.current);
         if (!alive) return;
         if (r.contacts?.length) mergeContacts(r.contacts);
-        if (!r.events.length) return;
-        sinceRef.current = r.events.reduce((m, e) => (e.at > m ? e.at : m), sinceRef.current ?? "");
-        setEvents((prev) => {
-          const seen = new Set(prev.map((e) => e.id));
-          return [...r.events.filter((e) => !seen.has(e.id)), ...prev].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 300);
-        });
+        const fresh = r.events.filter((e) => !seenRef.current.has(e.id));
+        if (!fresh.length) return;
+        fresh.forEach((e) => seenRef.current.add(e.id));
+        sinceRef.current = fresh.reduce((m, e) => (e.at > m ? e.at : m), sinceRef.current ?? "");
+        setEvents((prev) => [...fresh, ...prev].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 300));
         if (!first) {
-          setFreshIds(new Set(r.events.map((e) => e.id)));
-          r.events.filter((e) => DEX_STATUSES.has(e.status)).slice(0, 3).forEach((e) =>
-            toast.error(statusLabel(e.status), { description: `${routeNameRef.current.get(e.dispatchId) ?? ""} · ${e.trackingNumber} · ${e.recipientName ?? ""}` }),
+          setFreshIds(new Set(fresh.map((e) => e.id)));
+          fresh.filter((e) => DEX_STATUSES.has(e.status)).slice(0, 3).forEach((e) =>
+            toast.error(dexLabel(e.status, e.exceptionCode), { description: `${routeNameRef.current.get(e.dispatchId) ?? ""} · ${e.trackingNumber} · ${e.recipientName ?? ""}` }),
           );
         }
       } catch {

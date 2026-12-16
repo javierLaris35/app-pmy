@@ -6,11 +6,15 @@ import { ChevronDown, ChevronUp, FileSpreadsheet, MessageCircle, Phone } from "l
 import { Button } from "@/components/ui/button";
 import { cn, formatCurrency } from "@/lib/utils";
 import {
-  DEX_STATUSES, STOP_LABEL, hm, isFinalStatus, statusLabel, titleCase,
+  DEX_STATUSES, STOP_LABEL, dexBreakdown, dexLabel, dexShort, hm, isFinalStatus, statusLabel, titleCase,
   type LiveStop, type LivePackage,
 } from "@/lib/services/monitoring/live-v2";
 import { distDeg, stopLL } from "@/lib/services/monitoring/live-v2-geo";
 import type { RouteModel } from "./live-tower";
+
+const prevLabel = (pv: { status: string; exceptionCode: string | null; at: string }) =>
+  `Intento anterior: ${dexLabel(pv.status, pv.exceptionCode)} · ${new Date(pv.at).toLocaleDateString("es-MX", { timeZone: "America/Hermosillo", day: "numeric", month: "short" })} ${hm(pv.at)}`;
+
 
 type Tab = "all" | "pend" | "done" | "dex" | "due";
 
@@ -72,7 +76,7 @@ export function StopsTable({ model, date, selectedStopKey, onSelectStop, onConta
   const exportXlsx = () => {
     const data = ordered.flatMap((s) => s.packages.map((p) => ({
       Parada: s.sequence ?? "", Llegada: hm(s.arrivalAt), Destinatario: s.recipientName, Dirección: s.recipientAddress, CP: s.recipientZip,
-      Guía: p.trackingNumber, Tipo: p.isCharge ? "F2" : "Normal", Estatus: statusLabel(p.status), "Hora estatus": hm(p.statusAt),
+      Guía: p.trackingNumber, Tipo: p.isCharge ? "F2" : "Normal", Estatus: dexLabel(p.status, p.exceptionCode), "Intento anterior": p.previous ? prevLabel(p.previous).replace("Intento anterior: ", "") : "", "Hora estatus": hm(p.statusAt),
       Compromiso: p.commitDateTime ? new Date(p.commitDateTime).toLocaleString("es-MX", { timeZone: "America/Hermosillo" }) : "",
       Teléfono: p.recipientPhone ?? "",
       Cobro: p.payment?.amount ?? "",
@@ -120,7 +124,14 @@ export function StopsTable({ model, date, selectedStopKey, onSelectStop, onConta
                       </div>
                     </td>
                     <td className="text-center"><span className="inline-flex items-center gap-1 rounded border px-1.5 text-xs">{s.packages.length}{isOpen ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}</span></td>
-                    <td><span className={cn("whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium", STOP_CHIP[s.state])}>{STOP_LABEL[s.state]}</span></td>
+                    <td>
+                      {(() => {
+                        // DEX: decir CUÁL (DEX08…), no solo "DEX".
+                        const dx = s.state === "dex" || s.state === "partial" ? dexBreakdown(s.packages) : [];
+                        const text = s.state === "dex" && dx.length ? dx.map((d) => dexShort(d.label)).join(" · ") : STOP_LABEL[s.state];
+                        return <span title={dx.map((d) => `${d.label}${d.n > 1 ? ` ×${d.n}` : ""}`).join("\n") || undefined} className={cn("whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium", STOP_CHIP[s.state])}>{text}</span>;
+                      })()}
+                    </td>
                     <td className="text-xs">{due ? <span className="rounded bg-red-50 px-1.5 py-0.5 font-medium text-red-700">{due} vence hoy</span> : <span className="text-muted-foreground">—</span>}</td>
                     <td className="pr-3">
                       {s.recipientPhone ? (
@@ -140,7 +151,10 @@ export function StopsTable({ model, date, selectedStopKey, onSelectStop, onConta
                         {p.payment && p.payment.amount > 0 && <span className="ml-2 font-medium text-amber-700">COD {formatCurrency(p.payment.amount)}</span>}
                       </td>
                       <td />
-                      <td colSpan={3} className="py-1"><span className={cn("whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium", pkgChip(p.status))}>{statusLabel(p.status)}</span></td>
+                      <td colSpan={3} className="py-1">
+                        <span className={cn("whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium", pkgChip(p.status))}>{dexLabel(p.status, p.exceptionCode)}</span>
+                        {p.previous && <span className="ml-2 text-[11px] text-muted-foreground">{prevLabel(p.previous)}</span>}
+                      </td>
                     </tr>
                   ))}
                 </Fragment>

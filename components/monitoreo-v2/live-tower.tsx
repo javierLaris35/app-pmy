@@ -13,7 +13,7 @@ import { toast } from "@/lib/toast";
 import { useAuthStore } from "@/store/auth.store";
 import { todayHmo } from "@/lib/services/monitoring/route-board-format";
 import {
-  ROUTE_COLORS, hm, statusLabel, titleCase, DEX_STATUSES,
+  ROUTE_COLORS, hm, dexLabel, titleCase, DEX_STATUSES,
   type LiveRoute, type LiveStop,
 } from "@/lib/services/monitoring/live-v2";
 import {
@@ -27,7 +27,7 @@ import { LanesDock } from "./lanes-dock";
 import { StopsTable } from "./stops-table";
 import { DetailPanel } from "./detail-panel";
 import { ContactDialog, type ContactTarget } from "./contact-dialog";
-import type { DetailKind } from "./route-card";
+import { DexChips, type DetailKind } from "./route-card";
 
 const LiveMap = dynamic(() => import("./live-map").then((m) => m.LiveMap), { ssr: false });
 
@@ -159,9 +159,9 @@ export function LiveTower() {
   const hits = useMemo(() => {
     const v = q.trim().toLowerCase();
     if (v.length < 3) return [];
-    const out: { routeId: string; stop: LiveStop; tn: string; status: string }[] = [];
+    const out: { routeId: string; stop: LiveStop; tn: string; status: string; code: string | null }[] = [];
     for (const { route } of models) for (const s of route.stops) for (const p of s.packages) {
-      if (p.trackingNumber.includes(v) || (s.recipientName || "").toLowerCase().includes(v) || (s.recipientAddress || "").toLowerCase().includes(v)) out.push({ routeId: route.id, stop: s, tn: p.trackingNumber, status: p.status });
+      if (p.trackingNumber.includes(v) || (s.recipientName || "").toLowerCase().includes(v) || (s.recipientAddress || "").toLowerCase().includes(v)) out.push({ routeId: route.id, stop: s, tn: p.trackingNumber, status: p.status, code: p.exceptionCode ?? null });
       if (out.length >= 8) return out;
     }
     return out;
@@ -179,7 +179,7 @@ export function LiveTower() {
             <button key={h.tn} type="button" onClick={() => pick(h.routeId, h.stop.stopKey)} className="flex w-full items-center gap-2 border-b px-3 py-2 text-left text-xs hover:bg-muted">
               <span className="font-mono">{h.tn}</span>
               <span className="min-w-0 flex-1 truncate text-muted-foreground">{titleCase(h.stop.recipientName)} · {titleCase(models.find((m) => m.route.id === h.routeId)?.route.routeNames)}</span>
-              <span className={cn("whitespace-nowrap rounded-full px-1.5 text-[10px]", h.status.startsWith("entregado") ? "bg-green-100 text-green-800" : DEX_STATUSES.has(h.status) ? "bg-red-100 text-red-800" : "bg-slate-100")}>{statusLabel(h.status)}</span>
+              <span className={cn("whitespace-nowrap rounded-full px-1.5 text-[10px]", h.status.startsWith("entregado") ? "bg-green-100 text-green-800" : DEX_STATUSES.has(h.status) ? "bg-red-100 text-red-800" : "bg-slate-100")}>{dexLabel(h.status, h.code)}</span>
             </button>
           )) : <p className="p-3 text-xs text-muted-foreground">Sin coincidencias</p>}
         </div>
@@ -244,6 +244,7 @@ export function LiveTower() {
                   <div key={l as string}><div className={cn("text-lg font-bold tabular-nums", c as string)}>{v}</div><div className="text-[10px] text-muted-foreground">{l}</div></div>
                 ))}
               </div>
+              {t.dex > 0 && <DexChips packages={models.flatMap((m) => m.route.stops.flatMap((s) => s.packages))} className="mt-2" />}
               {t.idle > 0 && <div className="mt-2 rounded-md bg-red-50 px-2 py-1 text-[11px] font-medium text-red-700">⚠ {t.idle} chofer(es) sin actividad &gt; 30 min</div>}
               {t.noClose > 0 && <div className="mt-1 rounded-md bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-800">⚠ {t.noClose} ruta(s) terminaron paradas y falta su cierre</div>}
               {!base && board && <div className="mt-1 rounded-md bg-slate-50 px-2 py-1 text-[11px] text-muted-foreground">La sucursal no tiene coordenadas: captúralas en Configuración → Sucursales para ver la bodega y el regreso.</div>}

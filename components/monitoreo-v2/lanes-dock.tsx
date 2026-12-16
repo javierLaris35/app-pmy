@@ -101,7 +101,7 @@ export function LanesDock({ models, date, now, selectedRouteId, selectedStopKey,
                   </div>
                 )}
                 {lm.dots.map((d) => (
-                  <button key={d.stopKey} type="button" title={`#${d.seq} ${hm(d.at)} · ${d.label}`}
+                  <button key={d.stopKey} type="button" title={`#${d.seq} ${hm(d.at)} · ${d.label}${d.dex ? ` · ${d.dex}` : ""}`}
                     onClick={(e) => { e.stopPropagation(); onSelectStop(r.id, d.stopKey); }}
                     className={cn("absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow transition hover:scale-150", on && selectedStopKey === d.stopKey && "ring-2 ring-black")}
                     style={{ left: `${X(d.at)}%`, background: STOP_COLOR[d.state] }} />
