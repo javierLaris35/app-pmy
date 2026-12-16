@@ -26,12 +26,12 @@ export function AlertChips({ route, max = 3, className }: { route: LiveRoute; ma
   const list = route.alerts ?? [];
   if (!list.length) return null;
   return (
-    <div className={cn("flex flex-wrap gap-1.5", className)}>
+    <div className={cn("flex flex-wrap gap-1", className)}>
       {list.slice(0, max).map((a) => {
         const t = alertText(a, route.scanCode), I = ALERT_ICON[a.severity];
-        return <span key={a.code} title={t.long} className={cn("inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2 py-0.5 text-[11px] font-semibold", ALERT_CLS[a.severity])}><I className="h-3 w-3" />{t.short}</span>;
+        return <span key={a.code} title={t.long} className={cn("inline-flex items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-px text-[10.5px] font-semibold", ALERT_CLS[a.severity])}><I className="h-3 w-3" />{t.short}</span>;
       })}
-      {list.length > max && <span title={list.slice(max).map((a) => alertText(a, route.scanCode).long).join("\n")} className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">+{list.length - max}</span>}
+      {list.length > max && <span title={list.slice(max).map((a) => alertText(a, route.scanCode).long).join("\n")} className="rounded-md bg-slate-100 px-1.5 py-px text-[10.5px] font-semibold text-slate-600">+{list.length - max}</span>}
     </div>
   );
 }
@@ -108,15 +108,6 @@ export function VehicleChip({ route, color, className }: { route: LiveRoute; col
   );
 }
 
-/** Dato clave de la tarjeta (etiqueta pequeña + valor). */
-function Stat({ label, children, className }: { label: string; children: React.ReactNode; className?: string }) {
-  return (
-    <div className="min-w-0 rounded-lg bg-slate-50 px-2 py-1.5">
-      <div className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">{label}</div>
-      <div className={cn("truncate text-[13px] font-semibold tabular-nums", className)}>{children}</div>
-    </div>
-  );
-}
 
 export function RouteCard({ route, color, selected, onClick, detail, onDetail, onContactDriver, now }: {
   route: LiveRoute;
@@ -143,21 +134,19 @@ export function RouteCard({ route, color, selected, onClick, detail, onDetail, o
       onKeyDown={(e) => { if (e.key === "Enter") onClick(); }}
       // Selección DENTRO de la caja (borde + sombra interior + barra lateral): un ring
       // exterior lo recorta el contenedor con scroll.
-      className={cn("relative w-full cursor-pointer overflow-hidden rounded-xl border bg-white p-4 text-left shadow-sm transition hover:shadow-md", selected && "shadow-md")}
+      className={cn("relative w-full cursor-pointer overflow-hidden rounded-xl border bg-white px-3.5 py-3 text-left shadow-sm transition hover:shadow-md", selected && "shadow-md")}
       style={selected ? { borderColor: color, boxShadow: `inset 0 0 0 1px ${color}`, background: `color-mix(in srgb, ${color} 5%, white)` } : undefined}
     >
       {selected && <span className="absolute inset-y-0 left-0 w-1" style={{ background: color }} />}
-
-      {/* Encabezado: vehículo, ruta, chofer y accesos */}
       <div className="flex items-center gap-2">
         <VehicleChip route={route} color={color} />
-        <span className="truncate text-[15px] font-semibold">{titleCase(route.routeNames) || "Sin ruta"}</span>
+        <span className="truncate text-sm font-semibold">{titleCase(route.routeNames) || "Sin ruta"}</span>
         <span className="ml-auto flex shrink-0 items-center">
           <IconBtn title="Datos de la ruta" active={detail === "route"} onClick={() => onDetail("route")}><Info className="h-4 w-4" /></IconBtn>
           <IconBtn title="Datos del vehículo" active={detail === "vehicle"} onClick={() => onDetail("vehicle")}><Truck className="h-4 w-4" /></IconBtn>
         </span>
       </div>
-      <div className="mt-1 flex items-center gap-1.5 text-[13px] text-muted-foreground">
+      <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
         <span className="truncate">{titleCase(route.driverNames) || "Sin chofer"}</span>
         {hasPhone && (
           <span className="ml-auto flex shrink-0 items-center">
@@ -167,40 +156,31 @@ export function RouteCard({ route, color, selected, onClick, detail, onDetail, o
         )}
       </div>
 
-      {/* Semáforo + fase */}
-      <div className="mt-3 flex flex-wrap items-center gap-1.5">
-        {route.severity && <SeverityPill severity={route.severity} className="px-2.5 py-0.5 text-[11px]" />}
+      <div className="mt-2 flex items-center gap-1.5">
+        {route.severity && <SeverityPill severity={route.severity} />}
         <PhaseBadge route={route} />
+        {el != null && (
+          <span title={closed ? "Duración total (salida → cierre)" : "Tiempo desde la salida"} className={cn("ml-auto flex shrink-0 items-center gap-1 font-mono text-[11px] font-semibold tabular-nums", route.severity === "crit" && "text-rose-700")}>
+            {closed ? <CircleCheck className="h-3 w-3" /> : <Timer className="h-3 w-3" />}{durLabel(el)}
+          </span>
+        )}
       </div>
 
-      {/* Avance */}
-      <div className="mt-3">
-        <div className="mb-1.5 flex items-baseline justify-between text-xs tabular-nums">
-          <span><b className="text-green-700">{t.delivered}</b> entregadas · <b className="text-red-700">{t.dex}</b> DEX · <b>{t.pending}</b> pendientes</span>
-          <span className="text-sm font-bold">{pct}%</span>
-        </div>
-        <ProgressBar route={route} />
+      <div className="mt-2.5"><ProgressBar route={route} /></div>
+      <div className="mt-1.5 flex items-center justify-between text-[11px] tabular-nums">
+        <span><b className="text-green-700">{t.delivered}</b> entreg. · <b className="text-red-700">{t.dex}</b> DEX · <b>{t.pending}</b> pend.</span>
+        <span className="font-semibold">{pct}%</span>
+      </div>
+      <div className="mt-1 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+        <span>{route.counts ? <>{route.counts.normal} guías{route.counts.f2 ? ` · ${route.counts.f2} F2` : ""}</> : `${t.packages} guías`}</span>
+        {route.cash?.count > 0 && (
+          <span title={`De ${money(route.cash.total)} · ${money(route.cash.pending)} pendiente`} className={cn("font-semibold", route.cash.collected > 0 ? "text-teal-700" : "text-amber-700")}>· {route.cash.collected > 0 ? `${money(route.cash.collected)} en mano` : `${money(route.cash.pending)} por cobrar`}</span>
+        )}
+        {route.phase !== "closed" && route.closeEta && <span className="ml-auto whitespace-nowrap">Cierre est. <b className="text-foreground">{hm(route.closeEta)}</b></span>}
       </div>
 
-      {/* Datos clave */}
-      <div className="mt-3 grid grid-cols-3 gap-1.5">
-        <Stat label={closed ? "Duración" : "En ruta"} className={cn("flex items-center gap-1 font-mono", route.severity === "crit" && "text-rose-700")}>
-          {el == null ? "—" : <>{closed ? <CircleCheck className="h-3 w-3 shrink-0" /> : <Timer className="h-3 w-3 shrink-0" />}{durLabel(el)}</>}
-        </Stat>
-        <Stat label="Guías">{route.counts ? <>{route.counts.normal}{route.counts.f2 ? <span className="font-normal text-muted-foreground"> · {route.counts.f2} F2</span> : null}</> : t.packages}</Stat>
-        <Stat label="En mano" className={route.cash?.count ? "text-teal-700" : "text-muted-foreground"}>
-          <span title={route.cash?.count ? `De ${money(route.cash.total)} · ${money(route.cash.pending)} pendiente` : undefined}>{route.cash?.count ? money(route.cash.collected) : "—"}</span>
-        </Stat>
-      </div>
-
-      {t.dex > 0 && <DexChips packages={route.stops.flatMap((s) => s.packages)} className="mt-3" />}
-      <AlertChips route={route} className="mt-2.5" />
-
-      {route.phase !== "closed" && route.closeEta && (
-        <div className="mt-3 flex items-center justify-between border-t pt-2.5 text-xs text-muted-foreground">
-          <span>Cierre estimado</span><b className="text-foreground">{hm(route.closeEta)}</b>
-        </div>
-      )}
+      {t.dex > 0 && <DexChips packages={route.stops.flatMap((s) => s.packages)} className="mt-2" />}
+      <AlertChips route={route} className="mt-2" />
     </div>
   );
 }

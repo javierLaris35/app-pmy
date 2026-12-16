@@ -267,43 +267,43 @@ export function LiveTower() {
           <LiveMap board={board} models={models} selectedRouteId={selRoute} selectedStopKey={selStop}
             onSelectRoute={selectRoute} onSelectStop={(r, s) => selectStop(r, s, false)} onContactStop={(r, s) => contactStop(r, s)} focus={focus} fitRoute={fit} sizeKey={dockH} />
 
-          <div className="absolute bottom-3 left-3 top-3 z-[500] flex w-[22rem] flex-col gap-3">
-            <div className="rounded-xl border bg-white/95 p-4 shadow-md backdrop-blur">
-              <div className="flex items-center justify-between text-[13px]">
+          <div className="absolute bottom-3 left-3 top-3 z-[500] flex w-80 flex-col gap-2.5">
+            <div className="rounded-xl border bg-white/95 px-3.5 py-3 shadow-md backdrop-blur">
+              <div className="flex items-center justify-between text-xs">
                 <span className="font-medium text-muted-foreground">{board?.subsidiary.name ?? "—"} · {models.length} rutas</span>
-                <span className="text-sm font-bold">{t.packages ? Math.round((t.delivered / t.packages) * 100) : 0}%</span>
+                <span className="font-semibold">{t.packages ? Math.round((t.delivered / t.packages) * 100) : 0}%</span>
               </div>
-              <div className="mt-3 grid grid-cols-4 gap-1 text-center">
+              <div className="mt-2 grid grid-cols-4 gap-1 text-center">
                 {[["Paquetes", t.packages, ""], ["Entregados", t.delivered, "text-green-700"], ["DEX", t.dex, "text-red-700"], ["Cerradas", `${t.closed}/${models.length}`, ""]].map(([l, v, c]) => (
-                  <div key={l as string}><div className={cn("text-2xl font-bold leading-tight tabular-nums", c as string)}>{v}</div><div className="mt-0.5 text-[11px] text-muted-foreground">{l}</div></div>
+                  <div key={l as string}><div className={cn("text-xl font-bold leading-tight tabular-nums", c as string)}>{v}</div><div className="text-[10.5px] text-muted-foreground">{l}</div></div>
                 ))}
               </div>
               {t.dex > 0 && <DexChips packages={models.flatMap((m) => m.route.stops.flatMap((s) => s.packages))} className="mt-2" />}
               {board && models.length > 0 && (
                 <>
-                  <div className="mt-4 grid grid-cols-3 gap-2">
+                  <div className="mt-2.5 grid grid-cols-3 gap-1.5">
                     <button type="button" onClick={() => jumpTo("risk")} title={`Riesgo de Local Delay: ${t.overdue} vencidas hoy · ${t.dueSoon} por vencer (<45 min) · ${t.dueToday} vencen hoy · ${t.backlog} de rezago (días anteriores)`}
-                      className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-2 text-left hover:bg-rose-100">
-                      <div className="flex items-center gap-1 text-[11px] font-semibold text-rose-700"><Flame className="h-3 w-3" />Riesgo LD</div>
-                      <div className="mt-0.5 text-xl font-bold tabular-nums text-rose-700">{t.overdue}</div>
-                      <div className="mt-0.5 truncate text-[11px] text-rose-700/80">{t.dueSoon} por vencer · {t.backlog} rezago</div>
+                      className="rounded-lg border border-rose-200 bg-rose-50 px-2 py-1.5 text-left hover:bg-rose-100">
+                      <div className="flex items-center gap-1 text-[10.5px] font-semibold text-rose-700"><Flame className="h-3 w-3" />Riesgo LD</div>
+                      <div className="text-lg font-bold leading-tight tabular-nums text-rose-700">{t.overdue}</div>
+                      <div className="truncate text-[10.5px] text-rose-700/80">{t.dueSoon} por vencer · {t.backlog} rezago</div>
                     </button>
-                    <div title="Guías con cobro ya entregadas: dinero que los choferes deben traer" className="rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-2">
-                      <div className="flex items-center gap-1 text-[11px] font-semibold text-teal-700"><Wallet className="h-3 w-3" />En mano</div>
-                      <div className="truncate mt-0.5 text-xl font-bold tabular-nums text-teal-700">{money(t.cash)}</div>
-                      <div className="mt-0.5 truncate text-[11px] text-teal-700/80">de {money(t.cashTotal)} · {money(t.cashTotal - t.cash)} pend.</div>
+                    <div title="Guías con cobro ya entregadas: dinero que los choferes deben traer" className="rounded-lg border border-teal-200 bg-teal-50 px-2 py-1.5">
+                      <div className="flex items-center gap-1 text-[10.5px] font-semibold text-teal-700"><Wallet className="h-3 w-3" />En mano</div>
+                      <div className="truncate text-lg font-bold leading-tight tabular-nums text-teal-700">{money(t.cash)}</div>
+                      <div className="truncate text-[10.5px] text-teal-700/80">de {money(t.cashTotal)} · {money(t.cashTotal - t.cash)} pend.</div>
                     </div>
                     <button type="button" disabled={!t.scanApplies} onClick={() => jumpTo("noscan")} title={t.scanApplies ? `Guías FedEx pendientes sin el escaneo ${t.scanCode ?? ""} de hoy` : "El escaneo de hoy solo se evalúa viendo el día de hoy"}
-                      className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2 text-left hover:bg-amber-100 disabled:cursor-default disabled:opacity-60 disabled:hover:bg-amber-50">
-                      <div className="flex items-center gap-1 text-[11px] font-semibold text-amber-800"><ScanLine className="h-3 w-3" />Sin scan {t.scanCode ?? ""}</div>
-                      <div className="mt-0.5 text-xl font-bold tabular-nums text-amber-800">{t.scanApplies ? t.noScan : "—"}</div>
-                      <div className="mt-0.5 truncate text-[11px] text-amber-800/80">{t.scanApplies ? "FedEx pendientes hoy" : "solo el día de hoy"}</div>
+                      className="rounded-lg border border-amber-200 bg-amber-50 px-2 py-1.5 text-left hover:bg-amber-100 disabled:cursor-default disabled:opacity-60 disabled:hover:bg-amber-50">
+                      <div className="flex items-center gap-1 text-[10.5px] font-semibold text-amber-800"><ScanLine className="h-3 w-3" />Sin scan {t.scanCode ?? ""}</div>
+                      <div className="text-lg font-bold leading-tight tabular-nums text-amber-800">{t.scanApplies ? t.noScan : "—"}</div>
+                      <div className="truncate text-[10.5px] text-amber-800/80">{t.scanApplies ? "FedEx pendientes hoy" : "solo el día de hoy"}</div>
                     </button>
                   </div>
-                  <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t pt-3 text-xs">
+                  <div className="mt-2.5 flex flex-wrap items-center gap-1 text-[11px]">
                     <span className="text-muted-foreground">Rutas:</span>
                     {(["crit", "warn", "normal", "done"] as const).filter((k) => t.sev[k]).map((k) => (
-                      <SeverityPill key={k} severity={k} className="px-2.5 py-0.5 text-[11px] normal-case">{`${t.sev[k]} ${SEVERITY_LABEL[k].toLowerCase()}`}</SeverityPill>
+                      <SeverityPill key={k} severity={k} className="normal-case">{`${t.sev[k]} ${SEVERITY_LABEL[k].toLowerCase()}`}</SeverityPill>
                     ))}
                   </div>
                 </>
@@ -312,7 +312,7 @@ export function LiveTower() {
               {t.noClose > 0 && <div className="mt-1 rounded-md bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-800">⚠ {t.noClose} ruta(s) terminaron paradas y falta su cierre</div>}
               {!base && board && <div className="mt-1 rounded-md bg-slate-50 px-2 py-1 text-[11px] text-muted-foreground">La sucursal no tiene coordenadas: captúralas en Configuración → Sucursales para ver la bodega y el regreso.</div>}
             </div>
-            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
+            <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-1">
               {error && !board && (
                 <div className="rounded-xl border bg-white/95 p-3 text-sm text-red-700">
                   No se pudo cargar el monitoreo. Se reintenta solo cada 20 s.
@@ -362,7 +362,7 @@ export function LiveTower() {
           {detail && (() => {
             const m = models.find((x) => x.route.id === detail.routeId);
             return m ? (
-              <div className="absolute left-[376px] top-3 z-[700] max-h-[calc(100%-1.5rem)] w-80 overflow-y-auto">
+              <div className="absolute left-[340px] top-3 z-[700] max-h-[calc(100%-1.5rem)] w-80 overflow-y-auto">
                 <DetailPanel route={m.route} color={m.color} kind={detail.kind} contacts={contacts}
                   onClose={() => setDetail(null)} onContactDriver={() => contactDriver(m.route.id)} />
               </div>

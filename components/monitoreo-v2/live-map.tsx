@@ -136,7 +136,7 @@ export function LiveMap({ board, models, selectedRouteId, selectedStopKey, onSel
         }
         const sel = selectedStopKey === s.stopKey && selectedRouteId === r.id, isNext = m.next?.stopKey === s.stopKey;
         mk.setLatLng(ll).setStyle({ fillColor: STOP_COLOR[s.state], fillOpacity: op, opacity: op, radius: sel ? 9 : isNext ? 8 : 6, color: sel ? "#111" : isNext ? m.color : "#fff", weight: sel || isNext ? 3 : 2 });
-        mk.bindPopup(popupHtml(s, r.id), { closeButton: false, autoPanPaddingTopLeft: [380, 20], autoPanPaddingBottomRight: [340, 20] });
+        mk.bindPopup(popupHtml(s, r.id), { closeButton: false, autoPanPaddingTopLeft: [340, 20], autoPanPaddingBottomRight: [340, 20] });
       }
       ly.markers.forEach((mk, k) => { if (!seen.has(k)) { map.removeLayer(mk); ly!.markers.delete(k); } });
       // Recorrido: sólido lo recorrido, punteado lo que falta del tramo actual.
@@ -161,7 +161,7 @@ export function LiveMap({ board, models, selectedRouteId, selectedStopKey, onSel
     const fr = fittedRef.current!;
     const pts = [...(base ? [base] : []), ...models.flatMap((m) => m.route.stops.map(stopLL).filter(Boolean) as LL[])];
     if (!fr.user && pts.length > fr.n) {
-      map.fitBounds(L.latLngBounds(pts), { paddingTopLeft: [385, 30], paddingBottomRight: [350, 30], maxZoom: 14 });
+      map.fitBounds(L.latLngBounds(pts), { paddingTopLeft: [350, 30], paddingBottomRight: [350, 30], maxZoom: 14 });
       fr.n = pts.length;
     }
   });
@@ -173,7 +173,7 @@ export function LiveMap({ board, models, selectedRouteId, selectedStopKey, onSel
     const m = models.find((x) => x.route.id === fitRoute.routeId);
     const base: LL | null = board.subsidiary.lat != null && board.subsidiary.lng != null ? [board.subsidiary.lat, board.subsidiary.lng] : null;
     const pts = [...(base ? [base] : []), ...(m?.route.stops.map(stopLL).filter(Boolean) as LL[] ?? [])];
-    if (pts.length) map.fitBounds(L.latLngBounds(pts), { paddingTopLeft: [385, 30], paddingBottomRight: [350, 30] });
+    if (pts.length) map.fitBounds(L.latLngBounds(pts), { paddingTopLeft: [350, 30], paddingBottomRight: [350, 30] });
   }, [fitRoute?.n]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
