@@ -18,6 +18,7 @@ export interface LivePackage {
   statusAt: string | null;
   commitDateTime: string | null;
   payment: { amount: number; type: string; status: string } | null;
+  recipientPhone: string | null;
 }
 
 export interface LiveStop {
@@ -25,6 +26,8 @@ export interface LiveStop {
   recipientName: string | null;
   recipientAddress: string | null;
   recipientZip: string | null;
+  /** Primer teléfono capturado entre las guías de la parada. */
+  recipientPhone: string | null;
   state: LiveStopState;
   /** Llegada = primer evento final (entrega/DEX) del día. */
   arrivalAt: string | null;
@@ -36,8 +39,32 @@ export interface LiveStop {
   packages: LivePackage[];
 }
 
+export interface LiveVehicle {
+  id: string;
+  /** Código interno (PMY-10…): es lo que se pinta sobre el camión. */
+  code: string | null;
+  name: string | null;
+  plate: string | null;
+  brand: string | null;
+  model: string | null;
+  type: string | null;
+  capacity: number | null;
+  kms: number | null;
+  status: string | null;
+  nextMaintenanceDate: string | null;
+  policyExpirationDate: string | null;
+  lastMaintenanceKms: number | null;
+  maintenanceIntervalKms: number | null;
+}
+
+export interface LiveDriver { id: string; name: string; phone: string | null; licenseExpiration: string | null }
+
 export interface LiveRoute {
   id: string;
+  vehicle: LiveVehicle | null;
+  routeCodes: string[];
+  drivers: LiveDriver[];
+  createdByName: string | null;
   trackingNumber: string;
   routeNames: string | null;
   driverNames: string | null;
@@ -78,15 +105,61 @@ export interface LiveEvent {
   stopKey: string;
 }
 
+/** Contacto (llamada / WhatsApp) registrado desde la pantalla. */
+export interface LiveContact {
+  id: string;
+  at: string;
+  dispatchId: string;
+  targetType: "driver" | "customer";
+  targetName: string;
+  phone: string;
+  channel: "call" | "whatsapp";
+  template: string | null;
+  message: string | null;
+  trackingNumber: string | null;
+  stopKey: string | null;
+  createdByName: string | null;
+}
+
 export async function fetchLiveBoard(subsidiaryId: string, date: string): Promise<LiveBoard> {
   const res = await axiosConfig.get<LiveBoard>(`${url}/board`, { params: { subsidiaryId, date } });
   return res.data;
 }
 
-export async function fetchLiveEvents(subsidiaryId: string, date: string, since?: string): Promise<{ serverTime: string; events: LiveEvent[] }> {
+export async function fetchLiveEvents(subsidiaryId: string, date: string, since?: string): Promise<{ serverTime: string; events: LiveEvent[]; contacts: LiveContact[] }> {
   const res = await axiosConfig.get(`${url}/events`, { params: { subsidiaryId, date, since } });
   return res.data;
 }
+
+export async function postLiveContact(body: Omit<LiveContact, "id" | "at" | "createdByName"> & { subsidiaryId?: string | null }): Promise<LiveContact> {
+  const res = await axiosConfig.post<LiveContact>(`${url}/contacts`, body);
+  return res.data;
+}
+
+/* ───────── Contacto ───────── */
+
+/** Solo dígitos; 10 dígitos MX → con lada 52 (formato de wa.me). */
+export function waNumber(phone: string | null | undefined): string | null {
+  const d = String(phone ?? "").replace(/\D/g, "");
+  if (d.length === 10) return "52" + d;
+  if (d.length === 12 && d.startsWith("52")) return d;
+  if (d.length === 13 && d.startsWith("521")) return "52" + d.slice(3);
+  return d.length >= 10 ? d : null;
+}
+export const telHref = (phone: string) => "tel:" + String(phone).replace(/[^\d+]/g, "");
+export const waHref = (phone: string, text: string) => {
+  const n = waNumber(phone);
+  return n ? `https://wa.me/${n}?text=${encodeURIComponent(text)}` : null;
+};
+/** 6441234567 → 644 123 4567 */
+export const prettyPhone = (phone: string | null | undefined) => {
+  const d = String(phone ?? "").replace(/\D/g, "");
+  const t = d.length === 12 && d.startsWith("52") ? d.slice(2) : d;
+  return t.length === 10 ? `${t.slice(0, 3)} ${t.slice(3, 6)} ${t.slice(6)}` : String(phone ?? "");
+};
+
+/** Días que faltan (negativo = vencido). */
+export const daysUntil = (iso: string | null | undefined, now = Date.now()) => (iso ? Math.round((Date.parse(iso) - now) / 864e5) : null);
 
 /* ───────── Presentación compartida ───────── */
 
@@ -128,3 +201,6 @@ export const durLabel = (min: number) => {
 };
 export const titleCase = (s: string | null | undefined) =>
   String(s ?? "").toLowerCase().replace(/(^|\s)\p{L}/gu, (c) => c.toUpperCase()).trim();
+
+/** Lo que se pinta sobre el camión y en la tarjeta: código del vehículo (PMY-10…), o placas si no tiene. */
+export const vehicleLabel = (r: Pick<LiveRoute, "vehicle" | "vehiclePlate">) => r.vehicle?.code || r.vehicle?.plate || r.vehiclePlate || "";

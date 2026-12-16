@@ -1,9 +1,9 @@
 "use client";
 
 import { cn } from "@/lib/utils";
-import { STOP_COLOR, durLabel, hm, titleCase } from "@/lib/services/monitoring/live-v2";
+import { STOP_COLOR, durLabel, hm, titleCase, vehicleLabel } from "@/lib/services/monitoring/live-v2";
 import { laneModel } from "@/lib/services/monitoring/live-v2-geo";
-import { PhaseBadge } from "./route-card";
+import { PhaseBadge, VehicleChip } from "./route-card";
 import type { RouteModel } from "./live-tower";
 
 const H = 3_600_000;
@@ -54,7 +54,7 @@ export function LanesDock({ models, date, now, selectedRouteId, selectedStopKey,
               className={cn("grid cursor-pointer grid-cols-[230px_1fr] items-center gap-3 rounded-lg px-2 py-1.5", on ? "bg-amber-50 ring-1 ring-amber-300" : "hover:bg-muted/50")}>
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <span className="h-2.5 w-2.5 rounded-full" style={{ background: m.color }} />
+                  {vehicleLabel(r) ? <VehicleChip route={r} color={m.color} className="px-1 py-0 text-[10px]" /> : <span className="h-2.5 w-2.5 rounded-full" style={{ background: m.color }} />}
                   <span className="truncate text-sm font-semibold">{titleCase(r.routeNames) || r.trackingNumber}</span>
                   <span className="ml-auto text-xs font-semibold tabular-nums">{visited}/{r.stops.length}</span>
                 </div>

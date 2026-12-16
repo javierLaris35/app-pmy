@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { PmySpinner } from "@/components/ui/pmy-loader";
 import { cn } from "@/lib/utils";
+import { toast } from "@/lib/toast";
 import { useAuthStore } from "@/store/auth.store";
 import { todayHmo } from "@/lib/services/monitoring/route-board-format";
 import {
@@ -24,6 +25,9 @@ import { RouteCard } from "./route-card";
 import { ActivityFeed } from "./activity-feed";
 import { LanesDock } from "./lanes-dock";
 import { StopsTable } from "./stops-table";
+import { DetailPanel } from "./detail-panel";
+import { ContactDialog, type ContactTarget } from "./contact-dialog";
+import type { DetailKind } from "./route-card";
 
 const LiveMap = dynamic(() => import("./live-map").then((m) => m.LiveMap), { ssr: false });
 
@@ -47,7 +51,18 @@ export function LiveTower() {
   const [date, setDate] = useState<string>(todayHmo());
   useEffect(() => { if (!subsidiaryId && user?.subsidiary?.id) setSubsidiaryId(user.subsidiary.id); }, [user, subsidiaryId]);
 
-  const { board, events, freshIds, error, isLoading, isValidating, refresh, hmLoaded } = useLiveBoard(subsidiaryId, date);
+  const { board, events, contacts, addContact, freshIds, error, isLoading, isValidating, refresh, hmLoaded } = useLiveBoard(subsidiaryId, date);
+
+  // Panel de detalle (ruta / vehículo) y contacto (chofer / cliente).
+  const [detail, setDetail] = useState<{ routeId: string; kind: DetailKind } | null>(null);
+  const [contact, setContact] = useState<ContactTarget | null>(null);
+  useEffect(() => { setDetail(null); setContact(null); }, [subsidiaryId, date]);
+  const routeById = (id: string) => board?.routes.find((r) => r.id === id);
+  const contactDriver = (routeId: string) => { const r = routeById(routeId); if (r) setContact({ type: "driver", route: r }); };
+  const contactStop = (routeId: string, stopKey: string) => {
+    const r = routeById(routeId), st = r?.stops.find((x) => x.stopKey === stopKey);
+    if (r && st) setContact({ type: "customer", route: r, stop: st });
+  };
   const roads = useRoadLegs(board);
 
   // Reloj para mover la posición estimada entre refrescos.
@@ -202,7 +217,7 @@ export function LiveTower() {
         {/* MAPA */}
         <section className="relative min-h-0 flex-1">
           <LiveMap board={board} models={models} selectedRouteId={selRoute} selectedStopKey={selStop}
-            onSelectRoute={selectRoute} onSelectStop={(r, s) => selectStop(r, s, false)} focus={focus} fitRoute={fit} sizeKey={dockH} />
+            onSelectRoute={selectRoute} onSelectStop={(r, s) => selectStop(r, s, false)} onContactStop={(r, s) => contactStop(r, s)} focus={focus} fitRoute={fit} sizeKey={dockH} />
 
           <div className="absolute bottom-3 left-3 top-3 z-[500] flex w-80 flex-col gap-2">
             <div className="rounded-xl border bg-white/95 p-3 shadow-md backdrop-blur">
@@ -223,7 +238,12 @@ export function LiveTower() {
               {isLoading && !board && <div className="flex items-center gap-2 rounded-xl border bg-white/95 p-3 text-sm"><PmySpinner className="h-4 w-4" />Cargando rutas…</div>}
               {error && !board && <div className="rounded-xl border bg-white/95 p-3 text-sm text-red-700">No se pudo cargar el monitoreo.</div>}
               {board && !models.length && <div className="rounded-xl border bg-white/95 p-3 text-sm text-muted-foreground">Sin rutas para esta fecha.</div>}
-              {models.map((m) => <RouteCard key={m.route.id} route={m.route} color={m.color} selected={selRoute === m.route.id} onClick={() => selectRoute(m.route.id)} />)}
+              {models.map((m) => (
+                <RouteCard key={m.route.id} route={m.route} color={m.color} selected={selRoute === m.route.id} onClick={() => selectRoute(m.route.id)}
+                  detail={detail?.routeId === m.route.id ? detail.kind : null}
+                  onDetail={(kind) => { setSelRoute(m.route.id); setDetail((d) => (d?.routeId === m.route.id && d.kind === kind ? null : { routeId: m.route.id, kind })); }}
+                  onContactDriver={() => contactDriver(m.route.id)} />
+              ))}
             </div>
           </div>
 
@@ -233,10 +253,21 @@ export function LiveTower() {
               <span className="ml-auto text-[11px] font-normal text-muted-foreground">cada 20 s</span>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto">
-              <ActivityFeed date={date} events={events} freshIds={freshIds} routes={models.map((m) => m.route)} colorOf={colorOf}
-                onPick={(e) => pick(e.dispatchId, e.stopKey)} />
+              <ActivityFeed date={date} events={events} contacts={contacts} freshIds={freshIds} routes={models.map((m) => m.route)} colorOf={colorOf}
+                onPick={(e) => pick(e.dispatchId, e.stopKey)}
+                onPickContact={(c) => (c.stopKey ? pick(c.dispatchId, c.stopKey) : selectRoute(c.dispatchId))} />
             </div>
           </div>
+
+          {detail && (() => {
+            const m = models.find((x) => x.route.id === detail.routeId);
+            return m ? (
+              <div className="absolute left-[340px] top-3 z-[700] max-h-[calc(100%-1.5rem)] w-80 overflow-y-auto">
+                <DetailPanel route={m.route} color={m.color} kind={detail.kind} contacts={contacts}
+                  onClose={() => setDetail(null)} onContactDriver={() => contactDriver(m.route.id)} />
+              </div>
+            ) : null;
+          })()}
 
           {models.some((m) => m.route.coordsPending) && (
             <div className="absolute bottom-3 left-[344px] z-[500] flex items-center gap-2 rounded-md bg-white/90 px-2 py-1 text-[11px] text-muted-foreground shadow">
@@ -284,11 +315,13 @@ export function LiveTower() {
             {dock === "lanes"
               ? <LanesDock models={models} date={date} now={now} selectedRouteId={selRoute} selectedStopKey={selStop} onSelectRoute={selectRoute} onSelectStop={(r, s) => selectStop(r, s)} />
               : selModel
-                ? <StopsTable model={selModel} date={date} selectedStopKey={selStop} onSelectStop={(s) => selectStop(selModel.route.id, s)} />
+                ? <StopsTable model={selModel} date={date} selectedStopKey={selStop} onSelectStop={(s) => selectStop(selModel.route.id, s)} onContact={(st) => contactStop(selModel.route.id, st.stopKey)} />
                 : <p className="p-6 text-center text-sm text-muted-foreground">Selecciona una ruta.</p>}
           </div>
         </section>
       </div>
+      <ContactDialog target={contact} subsidiaryId={subsidiaryId} onClose={() => setContact(null)}
+        onLogged={(c) => { addContact(c); toast.success(c.channel === "whatsapp" ? "WhatsApp abierto · contacto registrado" : "Llamada registrada"); }} />
     </>
   );
 }

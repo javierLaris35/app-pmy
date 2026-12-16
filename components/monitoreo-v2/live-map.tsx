@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import "leaflet/dist/leaflet.css";
 import type { LiveBoard, LiveStop } from "@/lib/services/monitoring/live-v2";
-import { STOP_COLOR, statusLabel, isFinalStatus, DEX_STATUSES, hm, titleCase } from "@/lib/services/monitoring/live-v2";
+import { STOP_COLOR, statusLabel, isFinalStatus, DEX_STATUSES, hm, titleCase, vehicleLabel, prettyPhone } from "@/lib/services/monitoring/live-v2";
 import { stopLL, type LL } from "@/lib/services/monitoring/live-v2-geo";
 import type { RouteModel } from "./live-tower";
 
@@ -11,7 +11,7 @@ const TRUCK = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" strok
 const BASE_ICON = '<div style="width:26px;height:26px;border-radius:8px;background:hsl(0 72% 51%);color:#fff;display:grid;place-items:center;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.3)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M3 21V8l9-5 9 5v13"/><path d="M9 21v-6h6v6"/></svg></div>';
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
 
-function popupHtml(s: LiveStop) {
+function popupHtml(s: LiveStop, routeId: string) {
   const rows = s.packages.map((p) => {
     const cls = p.status.startsWith("entregado") ? "#15803d" : DEX_STATUSES.has(p.status) ? "#b91c1c" : "#475569";
     return `<div style="display:flex;justify-content:space-between;gap:12px"><span style="font-family:ui-monospace,monospace">${esc(p.trackingNumber)}${p.isCharge ? " · F2" : ""}</span><span style="color:${cls}">${esc(statusLabel(p.status))}${p.statusAt && isFinalStatus(p.status) ? " " + hm(p.statusAt) : ""}</span></div>`;
@@ -19,7 +19,11 @@ function popupHtml(s: LiveStop) {
   return `<div style="min-width:230px;font-size:12px"><div style="font-weight:600">${esc(s.recipientName)}</div>
     <div style="color:#737373">${esc(s.recipientAddress)} · CP ${esc(s.recipientZip)}${s.approx ? ' <span style="color:#b45309">(ubicación aprox.)</span>' : ""}</div>
     <div style="margin-top:4px;font-size:11px">${s.sequence ? `Parada #${s.sequence} · llegó ${hm(s.arrivalAt)}` : "Sin visitar"}</div>
-    <div style="margin-top:6px;display:grid;gap:2px">${rows}</div></div>`;
+    <div style="margin-top:6px;display:grid;gap:2px">${rows}</div>
+    ${s.recipientPhone ? `<div style="margin-top:8px;padding-top:6px;border-top:1px solid #e5e5e5;display:flex;align-items:center;gap:6px">
+      <span style="font-family:ui-monospace,monospace;font-size:11px;color:#737373">${esc(prettyPhone(s.recipientPhone))}</span>
+      <button data-lv2-contact="call" data-route="${esc(routeId)}" data-stop="${esc(s.stopKey)}" style="margin-left:auto;height:26px;padding:0 8px;border:1px solid #e5e5e5;border-radius:6px;font-size:11px;background:#fff;cursor:pointer">📞 Llamar</button>
+      <button data-lv2-contact="whatsapp" data-route="${esc(routeId)}" data-stop="${esc(s.stopKey)}" style="height:26px;padding:0 8px;border:0;border-radius:6px;font-size:11px;background:#16a34a;color:#fff;cursor:pointer">WhatsApp</button></div>` : '<div style="margin-top:6px;font-size:11px;color:#737373">Sin teléfono del cliente</div>'}</div>`;
 }
 
 interface Props {
@@ -29,6 +33,8 @@ interface Props {
   selectedStopKey: string | null;
   onSelectRoute: (id: string) => void;
   onSelectStop: (routeId: string, stopKey: string) => void;
+  /** Botones Llamar / WhatsApp del popup de la parada. */
+  onContactStop: (routeId: string, stopKey: string, channel: "call" | "whatsapp") => void;
   /** Cambia cada vez que se pide volar a una parada (búsqueda, carril, tabla). */
   focus: { routeId: string; stopKey: string; n: number } | null;
   /** Cambia cada vez que se pide encuadrar una ruta. */
@@ -39,15 +45,15 @@ interface Props {
 
 type RouteLayers = { path: any; ahead: any; drv: any; markers: Map<string, any> };
 
-export function LiveMap({ board, models, selectedRouteId, selectedStopKey, onSelectRoute, onSelectStop, focus, fitRoute, sizeKey }: Props) {
+export function LiveMap({ board, models, selectedRouteId, selectedStopKey, onSelectRoute, onSelectStop, onContactStop, focus, fitRoute, sizeKey }: Props) {
   const el = useRef<HTMLDivElement>(null);
   const mapRef = useRef<any>(null);
   const LRef = useRef<any>(null);
   const layers = useRef(new Map<string, RouteLayers>());
   const baseRef = useRef<any>(null);
   const fittedRef = useRef<{ key: string; n: number; user: boolean } | null>(null);
-  const cbRef = useRef({ onSelectRoute, onSelectStop });
-  cbRef.current = { onSelectRoute, onSelectStop };
+  const cbRef = useRef({ onSelectRoute, onSelectStop, onContactStop });
+  cbRef.current = { onSelectRoute, onSelectStop, onContactStop };
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -65,6 +71,13 @@ export function LiveMap({ board, models, selectedRouteId, selectedStopKey, onSel
       map.on("dragstart", userMoved);
       el.current.addEventListener("wheel", userMoved, { passive: true });
       el.current.addEventListener("touchstart", userMoved, { passive: true });
+      // Los popups son HTML: sus botones de contacto se atienden por delegación.
+      el.current.addEventListener("click", (e) => {
+        const b = (e.target as HTMLElement).closest<HTMLElement>("[data-lv2-contact]");
+        if (!b) return;
+        map.closePopup();
+        cbRef.current.onContactStop(b.dataset.route!, b.dataset.stop!, b.dataset.lv2Contact as "call" | "whatsapp");
+      });
       mapRef.current = map;
       setReady(true);
     })();
@@ -103,7 +116,7 @@ export function LiveMap({ board, models, selectedRouteId, selectedStopKey, onSel
       const r = m.route, on = !selectedRouteId || selectedRouteId === r.id, op = on ? 1 : 0.3;
       let ly = layers.current.get(r.id);
       if (!ly) {
-        const drv = L.marker(m.est.pos, { zIndexOffset: 1000, icon: L.divIcon({ className: "", html: `<div class="lv2-drv" style="--c:${m.color}">${TRUCK}</div>`, iconSize: [30, 30], iconAnchor: [15, 15] }) })
+        const drv = L.marker(m.est.pos, { zIndexOffset: 1000, icon: L.divIcon({ className: "", html: `<div class="lv2-wrap" style="--c:${m.color}"><span class="lv2-vlabel"></span><div class="lv2-drv">${TRUCK}</div></div>`, iconSize: [30, 30], iconAnchor: [15, 15] }) })
           .addTo(map).bindTooltip("", { direction: "top", offset: [0, -14] });
         drv.on("click", () => cbRef.current.onSelectRoute(r.id));
         ly = { path: L.polyline([], { color: m.color, weight: 5, lineJoin: "round" }).addTo(map), ahead: L.polyline([], { color: m.color, weight: 3, dashArray: "2 8", lineCap: "round" }).addTo(map), drv, markers: new Map() };
@@ -123,7 +136,7 @@ export function LiveMap({ board, models, selectedRouteId, selectedStopKey, onSel
         }
         const sel = selectedStopKey === s.stopKey && selectedRouteId === r.id, isNext = m.next?.stopKey === s.stopKey;
         mk.setLatLng(ll).setStyle({ fillColor: STOP_COLOR[s.state], fillOpacity: op, opacity: op, radius: sel ? 9 : isNext ? 8 : 6, color: sel ? "#111" : isNext ? m.color : "#fff", weight: sel || isNext ? 3 : 2 });
-        mk.bindPopup(popupHtml(s), { closeButton: false, autoPanPaddingTopLeft: [340, 20], autoPanPaddingBottomRight: [340, 20] });
+        mk.bindPopup(popupHtml(s, r.id), { closeButton: false, autoPanPaddingTopLeft: [340, 20], autoPanPaddingBottomRight: [340, 20] });
       }
       ly.markers.forEach((mk, k) => { if (!seen.has(k)) { map.removeLayer(mk); ly!.markers.delete(k); } });
       // Recorrido: sólido lo recorrido, punteado lo que falta del tramo actual.
@@ -132,10 +145,13 @@ export function LiveMap({ board, models, selectedRouteId, selectedStopKey, onSel
       ly.path.setLatLngs(done).setStyle({ opacity: on ? 0.9 : 0.25 });
       ly.ahead.setLatLngs(m.est.leg ? [m.est.pos, ...m.est.leg.g.slice(m.est.cut)] : []).setStyle({ opacity: on ? 0.95 : 0.25 });
       ly.drv.setLatLng(m.est.pos).setOpacity(on ? 1 : 0.55);
-      const de = ly.drv.getElement()?.firstChild as HTMLElement | undefined;
+      // Código del vehículo (PMY-10…) sobre el camión; si no tiene código, las placas.
+      const vl = ly.drv.getElement()?.querySelector(".lv2-vlabel") as HTMLElement | null;
+      if (vl) { vl.textContent = vehicleLabel(r); vl.style.display = vl.textContent ? "" : "none"; vl.classList.toggle("dim", !on); }
+      const de = ly.drv.getElement()?.querySelector(".lv2-drv") as HTMLElement | null;
       if (de) { de.classList.toggle("idle", r.phase === "route" && r.idleMinutes >= 40); de.classList.toggle("stop", r.phase === "route" && m.est.mode === "stop" && r.idleMinutes < 40); }
       const where = r.phase === "closed" ? "Ruta cerrada" : r.phase === "atbase" ? "En bodega · falta cierre" : r.phase === "returning" ? "Regresando a bodega" : m.next ? `Rumbo a: ${esc(m.next.recipientName)}` : "En ruta";
-      ly.drv.setTooltipContent(`<b>${esc(titleCase(r.driverNames))}</b><br>${where}<br><span style="color:#64748b">Posición estimada · último escaneo ${hm(r.lastActivityAt) || "—"}</span>`);
+      ly.drv.setTooltipContent(`<b>${esc([vehicleLabel(r), titleCase(r.driverNames)].filter(Boolean).join(" · "))}</b><br>${where}<br><span style="color:#64748b">Posición estimada · último escaneo ${hm(r.lastActivityAt) || "—"}</span>`);
     }
 
     // Encuadre automático por sucursal/fecha: se reajusta mientras se van ubicando
@@ -172,7 +188,11 @@ export function LiveMap({ board, models, selectedRouteId, selectedStopKey, onSel
 
   return (
     <>
-      <style>{`.lv2-drv{width:30px;height:30px;border-radius:9999px;background:var(--c);color:#fff;display:grid;place-items:center;border:2px solid #fff;animation:lv2pulse 2s infinite}
+      <style>{`.lv2-wrap{position:relative;width:30px;height:30px}
+        .lv2-vlabel{position:absolute;left:50%;bottom:35px;transform:translateX(-50%);white-space:nowrap;font:700 11px/1 Inter,ui-sans-serif,system-ui;letter-spacing:.02em;color:#fff;background:var(--c);padding:3px 6px;border-radius:6px;border:1.5px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35);pointer-events:none}
+        .lv2-vlabel::after{content:"";position:absolute;left:50%;top:100%;transform:translateX(-50%);border:5px solid transparent;border-top-color:var(--c)}
+        .lv2-vlabel.dim{opacity:.6}
+        .lv2-drv{width:30px;height:30px;border-radius:9999px;background:var(--c);color:#fff;display:grid;place-items:center;border:2px solid #fff;animation:lv2pulse 2s infinite}
         .lv2-drv.idle{animation:none;outline:3px solid #dc2626;outline-offset:2px}.lv2-drv.stop{animation:none;outline:3px solid #16a34a;outline-offset:2px}
         @keyframes lv2pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--c) 60%,transparent)}70%{box-shadow:0 0 0 14px transparent}100%{box-shadow:0 0 0 0 transparent}}`}</style>
       <div ref={el} className="absolute inset-0 z-0" />

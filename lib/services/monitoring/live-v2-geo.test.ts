@@ -1,13 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { along, estimateDriver, laneModel, mkLeg, nextProbableStop, straightLeg, type LL } from "./live-v2-geo";
 import type { LiveRoute, LiveStop } from "./live-v2";
+import { waNumber, waHref, prettyPhone, daysUntil } from "./live-v2";
+import { templatesFor } from "./live-v2-contact";
 
 const T = (hhmm: string) => Date.parse(`2026-12-13T${hhmm}:00Z`);
 const stop = (k: string, lat: number | null, lng: number | null, state: LiveStop["state"], arrivalAt: string | null = null): LiveStop => ({
-  stopKey: k, recipientName: k, recipientAddress: null, recipientZip: null, state, arrivalAt, sequence: null, lat, lng, approx: false, packages: [],
+  stopKey: k, recipientName: k, recipientAddress: null, recipientZip: null, recipientPhone: null, state, arrivalAt, sequence: null, lat, lng, approx: false, packages: [],
 });
 const route = (over: Partial<LiveRoute>): LiveRoute => ({
-  id: "r", trackingNumber: "1", routeNames: "R", driverNames: "D", vehiclePlate: null, createdAt: new Date(T("15:00")).toISOString(), startTime: null,
+  id: "r", vehicle: null, routeCodes: [], drivers: [], createdByName: null, trackingNumber: "1", routeNames: "R", driverNames: "D", vehiclePlate: null, createdAt: new Date(T("15:00")).toISOString(), startTime: null,
   routeClosedAt: null, phase: "route", closeEta: null, idleMinutes: 0, minutesWithoutClosure: null, lastActivityAt: null, paceCompletedPerHour: null,
   returnMinutes: 30, lastFedexCheckAt: null, coordsPending: false,
   totals: { packages: 0, delivered: 0, dex: 0, pending: 0, dueToday: 0, paymentsPendingTotal: 0 }, stops: [], ...over,
@@ -77,5 +79,40 @@ describe("laneModel", () => {
     const m = laneModel(r, T("20:00"));
     expect(m.end).toBe(T("19:00"));
     expect(m.projection).toBeNull();
+  });
+});
+
+describe("contacto", () => {
+  it("normaliza a formato wa.me (lada 52)", () => {
+    expect(waNumber("(644) 425-1210")).toBe("526444251210");
+    expect(waNumber("+52 1 644 425 1210")).toBe("526444251210");
+    expect(waNumber("526444251210")).toBe("526444251210");
+    expect(waNumber("12345")).toBeNull();
+  });
+  it("arma el enlace con el mensaje codificado", () => {
+    expect(waHref("6444251210", "Hola ¿cómo vas?")).toBe("https://wa.me/526444251210?text=Hola%20%C2%BFc%C3%B3mo%20vas%3F");
+    expect(waHref("", "x")).toBeNull();
+  });
+  it("formatea el teléfono y calcula vencimientos", () => {
+    expect(prettyPhone("6444251210")).toBe("644 425 1210");
+    expect(daysUntil("2026-01-11T00:00:00Z", Date.parse("2026-01-01T00:00:00Z"))).toBe(10);
+    expect(daysUntil(null)).toBeNull();
+  });
+});
+
+describe("plantillas de contacto", () => {
+  const r = (over: Partial<LiveRoute>) => ({ ...route({}), routeNames: "VILLA JUAREZ", driverNames: "JAVIER ALEJANDRO", ...over }) as LiveRoute;
+  it("chofer: sugiere el cierre si ya terminó paradas, y preguntar si lleva rato sin actividad", () => {
+    expect(templatesFor({ type: "driver", route: r({ phase: "atbase" }) }, "PMY").suggested).toBe("cierre");
+    expect(templatesFor({ type: "driver", route: r({ phase: "route", idleMinutes: 45 }) }, "PMY").suggested).toBe("sin_actividad");
+    const t = templatesFor({ type: "driver", route: r({ phase: "route", idleMinutes: 5 }) }, "PMY");
+    expect(t.suggested).toBe("avance");
+    expect(t.list[0].text).toContain("Hola Javier");
+  });
+  it("cliente: en DEX sugiere reprogramar y usa la guía", () => {
+    const st = { ...stop("ana", 0, 0, "dex"), packages: [{ trackingNumber: "123", status: "direccion_incorrecta", isCharge: false, statusAt: null, commitDateTime: null, payment: null, recipientPhone: "6440000000" }] };
+    const t = templatesFor({ type: "customer", route: r({}), stop: st }, "PMY");
+    expect(t.suggested).toBe("reprogramar");
+    expect(t.list.find((x) => x.key === "reprogramar")!.text).toContain("123");
   });
 });

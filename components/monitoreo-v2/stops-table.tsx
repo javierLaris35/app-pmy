@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useMemo, useState } from "react";
 import * as XLSX from "xlsx";
-import { ChevronDown, ChevronUp, FileSpreadsheet } from "lucide-react";
+import { ChevronDown, ChevronUp, FileSpreadsheet, MessageCircle, Phone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn, formatCurrency } from "@/lib/utils";
 import {
@@ -19,11 +19,13 @@ const STOP_CHIP: Record<LiveStop["state"], string> = {
 };
 const pkgChip = (s: string) => (s.startsWith("entregado") ? "bg-green-100 text-green-800" : DEX_STATUSES.has(s) ? "bg-red-100 text-red-800" : "bg-slate-100 text-slate-700");
 
-export function StopsTable({ model, date, selectedStopKey, onSelectStop }: {
+export function StopsTable({ model, date, selectedStopKey, onSelectStop, onContact }: {
   model: RouteModel;
   date: string;
   selectedStopKey: string | null;
   onSelectStop: (stopKey: string) => void;
+  /** Llamar / WhatsApp al cliente de la parada. */
+  onContact: (stop: LiveStop, channel: "call" | "whatsapp") => void;
 }) {
   const [tab, setTab] = useState<Tab>("all");
   const [open, setOpen] = useState<Set<string>>(new Set());
@@ -72,6 +74,7 @@ export function StopsTable({ model, date, selectedStopKey, onSelectStop }: {
       Parada: s.sequence ?? "", Llegada: hm(s.arrivalAt), Destinatario: s.recipientName, Dirección: s.recipientAddress, CP: s.recipientZip,
       Guía: p.trackingNumber, Tipo: p.isCharge ? "F2" : "Normal", Estatus: statusLabel(p.status), "Hora estatus": hm(p.statusAt),
       Compromiso: p.commitDateTime ? new Date(p.commitDateTime).toLocaleString("es-MX", { timeZone: "America/Hermosillo" }) : "",
+      Teléfono: p.recipientPhone ?? "",
       Cobro: p.payment?.amount ?? "",
     })));
     const wb = XLSX.utils.book_new();
@@ -95,7 +98,7 @@ export function StopsTable({ model, date, selectedStopKey, onSelectStop }: {
       ) : (
         <table className="w-full text-sm">
           <thead className="text-left text-xs text-muted-foreground">
-            <tr className="border-b"><th className="w-12 px-4 py-2 font-medium">#</th><th className="w-14 font-medium">Llegó</th><th className="font-medium">Destinatario / dirección</th><th className="w-16 text-center font-medium">Guías</th><th className="w-28 font-medium">Estatus</th><th className="w-28 font-medium">Compromiso</th></tr>
+            <tr className="border-b"><th className="w-12 px-4 py-2 font-medium">#</th><th className="w-14 font-medium">Llegó</th><th className="font-medium">Destinatario / dirección</th><th className="w-16 text-center font-medium">Guías</th><th className="w-28 font-medium">Estatus</th><th className="w-28 font-medium">Compromiso</th><th className="w-20 pr-4 text-right font-medium">Contactar</th></tr>
           </thead>
           <tbody>
             {rows.map((s) => {
@@ -119,6 +122,14 @@ export function StopsTable({ model, date, selectedStopKey, onSelectStop }: {
                     <td className="text-center"><span className="inline-flex items-center gap-1 rounded border px-1.5 text-xs">{s.packages.length}{isOpen ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}</span></td>
                     <td><span className={cn("whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium", STOP_CHIP[s.state])}>{STOP_LABEL[s.state]}</span></td>
                     <td className="text-xs">{due ? <span className="rounded bg-red-50 px-1.5 py-0.5 font-medium text-red-700">{due} vence hoy</span> : <span className="text-muted-foreground">—</span>}</td>
+                    <td className="pr-3">
+                      {s.recipientPhone ? (
+                        <span className="flex justify-end gap-0.5">
+                          <button type="button" title="Llamar al cliente" onClick={(e) => { e.stopPropagation(); onContact(s, "call"); }} className="grid h-7 w-7 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"><Phone className="h-3.5 w-3.5" /></button>
+                          <button type="button" title="WhatsApp al cliente" onClick={(e) => { e.stopPropagation(); onContact(s, "whatsapp"); }} className="grid h-7 w-7 place-items-center rounded-md text-green-700 hover:bg-muted"><MessageCircle className="h-3.5 w-3.5" /></button>
+                        </span>
+                      ) : <span className="block text-right text-[11px] text-muted-foreground">sin tel.</span>}
+                    </td>
                   </tr>
                   {isOpen && s.packages.map((p) => (
                     <tr key={p.trackingNumber} className="border-b bg-muted/30 text-xs">
@@ -129,7 +140,7 @@ export function StopsTable({ model, date, selectedStopKey, onSelectStop }: {
                         {p.payment && p.payment.amount > 0 && <span className="ml-2 font-medium text-amber-700">COD {formatCurrency(p.payment.amount)}</span>}
                       </td>
                       <td />
-                      <td colSpan={2} className="py-1"><span className={cn("whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium", pkgChip(p.status))}>{statusLabel(p.status)}</span></td>
+                      <td colSpan={3} className="py-1"><span className={cn("whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium", pkgChip(p.status))}>{statusLabel(p.status)}</span></td>
                     </tr>
                   ))}
                 </Fragment>

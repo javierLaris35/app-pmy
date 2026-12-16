@@ -5,7 +5,7 @@ import useSWR from "swr";
 import { toast } from "@/lib/toast";
 import {
   fetchLiveBoard, fetchLiveEvents, DEX_STATUSES, statusLabel, titleCase, hm,
-  type LiveBoard, type LiveEvent,
+  type LiveBoard, type LiveContact, type LiveEvent,
 } from "@/lib/services/monitoring/live-v2";
 
 const REFRESH_MS = 20_000;
@@ -27,6 +27,12 @@ export function useLiveBoard(subsidiaryId: string, date: string) {
   // ── Feed incremental ──
   const [events, setEvents] = useState<LiveEvent[]>([]);
   const [freshIds, setFreshIds] = useState<Set<string>>(new Set());
+  /** Contactos registrados (llamada / WhatsApp) — llegan con el feed y al registrar uno. */
+  const [contacts, setContacts] = useState<LiveContact[]>([]);
+  const mergeContacts = (list: LiveContact[]) => setContacts((prev) => {
+    const seen = new Set(prev.map((c) => c.id));
+    return [...list.filter((c) => !seen.has(c.id)), ...prev].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 300);
+  });
   const sinceRef = useRef<string | undefined>(undefined);
   const routeNameRef = useRef(new Map<string, string>());
   useEffect(() => {
@@ -36,13 +42,16 @@ export function useLiveBoard(subsidiaryId: string, date: string) {
   useEffect(() => {
     if (!subsidiaryId) return;
     setEvents([]);
+    setContacts([]);
     sinceRef.current = undefined;
     let alive = true;
     const tick = async () => {
       try {
         const first = !sinceRef.current;
         const r = await fetchLiveEvents(subsidiaryId, date, sinceRef.current);
-        if (!alive || !r.events.length) return;
+        if (!alive) return;
+        if (r.contacts?.length) mergeContacts(r.contacts);
+        if (!r.events.length) return;
         sinceRef.current = r.events.reduce((m, e) => (e.at > m ? e.at : m), sinceRef.current ?? "");
         setEvents((prev) => {
           const seen = new Set(prev.map((e) => e.id));
@@ -77,5 +86,5 @@ export function useLiveBoard(subsidiaryId: string, date: string) {
     });
   }, [data]);
 
-  return { board: data, events, freshIds, error, isLoading, isValidating, refresh: () => mutate(), loadedAt, hmLoaded: loadedAt ? hm(loadedAt) : null };
+  return { board: data, events, contacts, addContact: (c: LiveContact) => mergeContacts([c]), freshIds, error, isLoading, isValidating, refresh: () => mutate(), loadedAt, hmLoaded: loadedAt ? hm(loadedAt) : null };
 }
