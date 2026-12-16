@@ -5,8 +5,8 @@ import { withAuth } from "@/hoc/withAuth"
 import { LiveTower } from "@/components/monitoreo-v2/live-tower"
 
 /**
- * Monitoreo en vivo v2 (torre de control + carriles). Pantalla NUEVA: convive
- * con Monitoreo de Rutas y con el monitoreo de operaciones, no los reemplaza.
+ * Monitoreo en vivo (torre de control + carriles). Sustituyó al Monitoreo de Rutas
+ * experimental; convive con Operaciones → Monitoreo, que no reemplaza.
  * POR AHORA SOLO SUPERADMIN (por rol, no por permiso; el backend también lo exige).
  */
 function MonitoreoEnVivoPage() {

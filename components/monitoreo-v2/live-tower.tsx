@@ -13,9 +13,8 @@ import { PmyLoader, PmySpinner } from "@/components/ui/pmy-loader";
 import { cn } from "@/lib/utils";
 import { toast } from "@/lib/toast";
 import { useAuthStore } from "@/store/auth.store";
-import { todayHmo } from "@/lib/services/monitoring/route-board-format";
 import {
-  ROUTE_COLORS, hm, dexLabel, titleCase, DEX_STATUSES, SEVERITY_LABEL, SEVERITY_RANK, money,
+  ROUTE_COLORS, hm, dexLabel, titleCase, DEX_STATUSES, SEVERITY_LABEL, SEVERITY_RANK, money, todayHmo,
   type LiveRoute, type LiveStop,
 } from "@/lib/services/monitoring/live-v2";
 import {
@@ -45,7 +44,7 @@ export interface RouteModel {
 const DOCK_MIN = 46, DOCK_DEFAULT = 300;
 
 /**
- * Monitoreo en vivo v2: torre de control (mapa) + carriles (dock inferior).
+ * Monitoreo en vivo: torre de control (mapa) + carriles (dock inferior).
  * Pantalla NUEVA — no reemplaza Monitoreo de Rutas ni el monitoreo de operaciones.
  */
 /** Mensajes del loader institucional mientras llega el tablero. */
@@ -254,7 +253,7 @@ export function LiveTower() {
     <>
       <OperationHeader
         icon={Radar}
-        title="Monitoreo en vivo v2"
+        title="Monitoreo en vivo"
         description={board ? `${t.delivered}/${t.packages} entregados · ${t.dex} DEX · ${t.closed}/${models.length} rutas cerradas` : "Rutas, paquetes y choferes en tiempo real"}
         subsidiaryName={board?.subsidiary.name}
         actions={<div className="hidden items-center gap-2 lg:flex">{filters}</div>}

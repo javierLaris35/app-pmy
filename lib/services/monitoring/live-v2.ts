@@ -1,9 +1,8 @@
 import { axiosConfig } from "@/lib/axios-config";
 
 /**
- * Monitoreo en vivo v2 (torre de control + carriles). SOLO superadmin.
- * Endpoints nuevos `monitoring/live-v2/*`; no comparte tipos con el
- * Monitoreo de Rutas (experimental), que sigue intacto.
+ * Monitoreo en vivo (torre de control + carriles). SOLO superadmin.
+ * Endpoints `monitoring/live-v2/*`. Sustituyó al Monitoreo de Rutas experimental.
  */
 const url = "monitoring/live-v2";
 
@@ -294,3 +293,6 @@ export function dueBucket(commitIso: string | null | undefined, now: number, dat
 
 export const money = (n: number | null | undefined) =>
   n == null ? "—" : n.toLocaleString("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 });
+
+/** Hoy (YYYY-MM-DD) en hora de Hermosillo. */
+export const todayHmo = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Hermosillo" });

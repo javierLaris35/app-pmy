@@ -20,8 +20,8 @@ import { NavMenu } from "./nav-menu"
 import { NavSecondary } from "./nav-secondary"
 import { User } from "@/lib/types"
 import { useFilteredMenu } from "@/hooks/use-filtered-menu"
-import { Route as RouteIcon, Radio, GitCompare, Radar } from "lucide-react"
-import { hasPermission, isSuperRole } from "@/lib/access/permissions"
+import { Route as RouteIcon, GitCompare, Radar } from "lucide-react"
+import { isSuperRole } from "@/lib/access/permissions"
 
 /** Accesos visibles SOLO en desarrollo (herramientas experimentales). */
 const IS_DEV = process.env.NODE_ENV === "development"
@@ -30,15 +30,10 @@ const DEV_ITEMS = [{ title: "Optimizador Rutas", url: "/dev/route-optimizer", ic
 export function AppSidebar({ user, ...props }: { user: User }) {
   const appVersion = useAppVersion()
   const sidebarMenu: any = useFilteredMenu()
-  // Monitoreo de Rutas: experimental, exclusivo superadmin (permiso `monitoreoRutas`).
-  // Va justo debajo del Optimizador de Rutas (dev) en el nav secundario.
-  const monitoreoRutasItem = hasPermission(user, "monitoreoRutas")
-    ? [{ title: "Monitoreo de Rutas", url: "/monitoreo-rutas", icon: Radio }]
-    : []
-  // Monitoreo en vivo v2 (torre + carriles): pantalla nueva, convive con Monitoreo de Rutas.
+  // Monitoreo en vivo (torre + carriles). Sustituyó al Monitoreo de Rutas experimental.
   // POR AHORA SOLO SUPERADMIN, por rol (no por permiso) — el backend también lo exige.
   const monitoreoEnVivoItem = isSuperRole(user?.role)
-    ? [{ title: "Monitoreo en vivo v2", url: "/operaciones/monitoreo-en-vivo", icon: Radar }]
+    ? [{ title: "Monitoreo en vivo", url: "/operaciones/monitoreo-en-vivo", icon: Radar }]
     : []
   // Paridad FedEx (nuevo vs legacy): shadow, solo superadmin.
   const paridadItem = ["superadmin", "superamin"].includes((user?.role ?? "").toLowerCase())
@@ -47,7 +42,6 @@ export function AppSidebar({ user, ...props }: { user: User }) {
   const secondaryItems = [
     ...(sidebarMenu.secondary ?? []),
     ...(IS_DEV ? DEV_ITEMS : []),
-    ...monitoreoRutasItem,
     ...monitoreoEnVivoItem,
     ...paridadItem,
   ]

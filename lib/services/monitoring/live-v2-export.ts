@@ -9,7 +9,7 @@ import {
 
 /**
  * Exportación del TABLERO COMPLETO de Monitoreo en vivo v2 (todas las rutas del día).
- * Independiente del monitoreo experimental (route-board-export), que se retirará.
+ * (Sustituye al exportador del Monitoreo de Rutas experimental, ya retirado.)
  */
 const SEV_HEX: Record<RouteSeverity, string> = { crit: "E11D48", warn: "D97706", normal: "4338CA", done: "059669" };
 
