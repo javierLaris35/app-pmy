@@ -9,7 +9,7 @@ import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import {
   postLiveContact, prettyPhone, telHref, titleCase, vehicleLabel, waHref,
-  type LiveContact,
+  isFinalStatus, type LiveContact,
 } from "@/lib/services/monitoring/live-v2";
 import { templatesFor, type ContactTarget } from "@/lib/services/monitoring/live-v2-contact";
 
@@ -58,8 +58,9 @@ export function ContactDialog({ target, subsidiaryId, onClose, onLogged }: {
       const c = await postLiveContact({
         dispatchId: r.id, subsidiaryId, targetType: target.type, targetName: person.name, phone: person.phone, channel,
         template: channel === "whatsapp" ? tplKey : null, message: channel === "whatsapp" ? msg : null,
-        trackingNumber: target.type === "customer" ? target.stop.packages[0]?.trackingNumber ?? null : null,
-        stopKey: target.type === "customer" ? target.stop.stopKey : null,
+        // Cliente: su parada. Chofer con "Prioridad de entrega": la parada en riesgo.
+        trackingNumber: target.type === "customer" ? target.stop.packages[0]?.trackingNumber ?? null : target.prio?.packages.find((p) => !isFinalStatus(p.status))?.trackingNumber ?? null,
+        stopKey: target.type === "customer" ? target.stop.stopKey : target.prio?.stopKey ?? null,
       });
       onLogged(c);
     } catch {

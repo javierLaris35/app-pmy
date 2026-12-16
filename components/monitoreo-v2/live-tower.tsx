@@ -2,7 +2,9 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Activity, ChevronsDown, ChevronsUp, GanttChart, List, Radar, RefreshCw, Search } from "lucide-react";
+import { Activity, ChevronDown, ChevronsDown, ChevronsUp, Download, FileSpreadsheet, FileText, Flame, GanttChart, List, Radar, RefreshCw, ScanLine, Search, Wallet } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { exportBoardExcel, exportBoardPdf } from "@/lib/services/monitoring/live-v2-export";
 import { OperationHeader } from "@/components/shared/operation-header";
 import { SucursalSelector } from "@/components/sucursal-selector";
 import { Input } from "@/components/ui/input";
@@ -13,7 +15,7 @@ import { toast } from "@/lib/toast";
 import { useAuthStore } from "@/store/auth.store";
 import { todayHmo } from "@/lib/services/monitoring/route-board-format";
 import {
-  ROUTE_COLORS, hm, dexLabel, titleCase, DEX_STATUSES,
+  ROUTE_COLORS, hm, dexLabel, titleCase, DEX_STATUSES, SEVERITY_LABEL, SEVERITY_RANK, money,
   type LiveRoute, type LiveStop,
 } from "@/lib/services/monitoring/live-v2";
 import {
@@ -27,7 +29,8 @@ import { LanesDock } from "./lanes-dock";
 import { StopsTable } from "./stops-table";
 import { DetailPanel } from "./detail-panel";
 import { ContactDialog, type ContactTarget } from "./contact-dialog";
-import { DexChips, type DetailKind } from "./route-card";
+import { DexChips, SeverityPill, type DetailKind } from "./route-card";
+import type { StopsTab } from "./stops-table";
 
 const LiveMap = dynamic(() => import("./live-map").then((m) => m.LiveMap), { ssr: false });
 
@@ -61,7 +64,7 @@ export function LiveTower() {
   const [contact, setContact] = useState<ContactTarget | null>(null);
   useEffect(() => { setDetail(null); setContact(null); }, [subsidiaryId, date]);
   const routeById = (id: string) => board?.routes.find((r) => r.id === id);
-  const contactDriver = (routeId: string) => { const r = routeById(routeId); if (r) setContact({ type: "driver", route: r }); };
+  const contactDriver = (routeId: string, prio?: LiveStop) => { const r = routeById(routeId); if (r) setContact({ type: "driver", route: r, prio }); };
   const contactStop = (routeId: string, stopKey: string) => {
     const r = routeById(routeId), st = r?.stops.find((x) => x.stopKey === stopKey);
     if (r && st) setContact({ type: "customer", route: r, stop: st });
@@ -132,10 +135,27 @@ export function LiveTower() {
     return () => { window.removeEventListener("mousemove", mv); window.removeEventListener("mouseup", up); };
   }, []);
 
+  // Orden de tarjetas: por urgencia (semáforo) o por hora de salida.
+  const [sortBy, setSortBy] = useState<"sev" | "dep">("sev");
+  const cards = useMemo(() => sortBy === "dep" ? models : models.slice().sort((a, b) =>
+    SEVERITY_RANK[a.route.severity ?? "normal"] - SEVERITY_RANK[b.route.severity ?? "normal"] || (b.route.alerts?.length ?? 0) - (a.route.alerts?.length ?? 0)), [models, sortBy]);
+  // Saltar a una pestaña de la tabla de paradas desde el resumen.
+  const [stopsJump, setStopsJump] = useState<{ tab: StopsTab; n: number } | null>(null);
+  const jumpTo = (tab: StopsTab) => {
+    if (!selRoute) { const first = cards.find((m) => tab === "risk" ? (m.route.risk?.overdue || m.route.risk?.dueSoon) : m.route.noScan) ?? cards[0]; if (first) setSelRoute(first.route.id); }
+    setDock("stops"); if (dockH < 120) setDockH(DOCK_DEFAULT);
+    setStopsJump((j) => ({ tab, n: (j?.n ?? 0) + 1 }));
+  };
+
   // Totales
   const t = useMemo(() => {
-    const x = { packages: 0, delivered: 0, dex: 0, closed: 0, noClose: 0, idle: 0 };
+    const x = { packages: 0, delivered: 0, dex: 0, closed: 0, noClose: 0, idle: 0, overdue: 0, dueSoon: 0, dueToday: 0, backlog: 0, cash: 0, cashTotal: 0, noScan: 0, scanApplies: false, scanCode: null as string | null,
+      sev: { crit: 0, warn: 0, normal: 0, done: 0 } };
     for (const { route: r } of models) {
+      if (r.risk) { x.overdue += r.risk.overdue; x.dueSoon += r.risk.dueSoon; x.dueToday += r.risk.dueToday; x.backlog += r.risk.backlog; }
+      if (r.cash) { x.cash += r.cash.collected; x.cashTotal += r.cash.total; }
+      if (r.scanApplies) { x.scanApplies = true; x.noScan += r.noScan; x.scanCode = x.scanCode ?? r.scanCode; }
+      if (r.severity) x.sev[r.severity]++;
       x.packages += r.totals.packages; x.delivered += r.totals.delivered; x.dex += r.totals.dex;
       if (r.phase === "closed") x.closed++;
       if (r.phase === "atbase" || r.phase === "returning") x.noClose++;
@@ -195,6 +215,20 @@ export function LiveTower() {
           onValueChange={(v) => setSubsidiaryId(typeof v === "string" ? v : Array.isArray(v) ? (v[0] as any)?.id ?? "" : (v as any)?.id ?? "")} />
       </div>
       <Input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} className="h-9 w-[150px]" />
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="outline" className="h-9 gap-1.5 px-3" disabled={!board?.routes.length}><Download className="h-4 w-4" />Exportar<ChevronDown className="h-3.5 w-3.5 text-muted-foreground" /></Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="z-[1300] w-72">
+          <DropdownMenuLabel className="text-[11px] font-medium text-muted-foreground">Tablero completo · todas las rutas del día</DropdownMenuLabel>
+          <DropdownMenuItem onClick={() => board && exportBoardExcel(board).catch(() => toast.error("No se pudo generar el Excel"))} className="items-start gap-2">
+            <FileSpreadsheet className="mt-0.5 h-4 w-4 text-emerald-600" /><span><span className="font-medium">Excel (.xlsx)</span><span className="block text-[11px] text-muted-foreground">Una fila por ruta + hoja con todas las guías</span></span>
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => board && exportBoardPdf(board)} className="items-start gap-2">
+            <FileText className="mt-0.5 h-4 w-4 text-rose-600" /><span><span className="font-medium">PDF</span><span className="block text-[11px] text-muted-foreground">Resumen para gerencia, listo para imprimir</span></span>
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
       <Button variant="outline" size="icon" className="h-9 w-9" onClick={refresh} disabled={isValidating} title="Actualizar ahora">
         {isValidating ? <PmySpinner className="h-4 w-4" /> : <RefreshCw className="h-4 w-4" />}
       </Button>
@@ -245,6 +279,35 @@ export function LiveTower() {
                 ))}
               </div>
               {t.dex > 0 && <DexChips packages={models.flatMap((m) => m.route.stops.flatMap((s) => s.packages))} className="mt-2" />}
+              {board && models.length > 0 && (
+                <>
+                  <div className="mt-2 grid grid-cols-3 gap-1.5">
+                    <button type="button" onClick={() => jumpTo("risk")} title={`Riesgo de Local Delay: ${t.overdue} vencidas hoy · ${t.dueSoon} por vencer (<45 min) · ${t.dueToday} vencen hoy · ${t.backlog} de rezago (días anteriores)`}
+                      className="rounded-lg border border-rose-200 bg-rose-50 px-1.5 py-1.5 text-left hover:bg-rose-100">
+                      <div className="flex items-center gap-1 text-[10px] font-semibold text-rose-700"><Flame className="h-3 w-3" />Riesgo LD</div>
+                      <div className="text-base font-bold tabular-nums text-rose-700">{t.overdue}</div>
+                      <div className="truncate text-[10px] text-rose-700/80">{t.dueSoon} por vencer · {t.backlog} rezago</div>
+                    </button>
+                    <div title="Guías con cobro ya entregadas: dinero que los choferes deben traer" className="rounded-lg border border-teal-200 bg-teal-50 px-1.5 py-1.5">
+                      <div className="flex items-center gap-1 text-[10px] font-semibold text-teal-700"><Wallet className="h-3 w-3" />Cobros en mano</div>
+                      <div className="truncate text-base font-bold tabular-nums text-teal-700">{money(t.cash)}</div>
+                      <div className="truncate text-[10px] text-teal-700/80">de {money(t.cashTotal)} · {money(t.cashTotal - t.cash)} pend.</div>
+                    </div>
+                    <button type="button" disabled={!t.scanApplies} onClick={() => jumpTo("noscan")} title={t.scanApplies ? `Guías FedEx pendientes sin el escaneo ${t.scanCode ?? ""} de hoy` : "El escaneo de hoy solo se evalúa viendo el día de hoy"}
+                      className="rounded-lg border border-amber-200 bg-amber-50 px-1.5 py-1.5 text-left hover:bg-amber-100 disabled:cursor-default disabled:opacity-60 disabled:hover:bg-amber-50">
+                      <div className="flex items-center gap-1 text-[10px] font-semibold text-amber-800"><ScanLine className="h-3 w-3" />Sin scan {t.scanCode ?? ""}</div>
+                      <div className="text-base font-bold tabular-nums text-amber-800">{t.scanApplies ? t.noScan : "—"}</div>
+                      <div className="truncate text-[10px] text-amber-800/80">{t.scanApplies ? "FedEx pendientes hoy" : "solo el día de hoy"}</div>
+                    </button>
+                  </div>
+                  <div className="mt-2 flex flex-wrap items-center gap-1 text-[11px]">
+                    <span className="text-muted-foreground">Rutas:</span>
+                    {(["crit", "warn", "normal", "done"] as const).filter((k) => t.sev[k]).map((k) => (
+                      <SeverityPill key={k} severity={k} className="normal-case">{`${t.sev[k]} ${SEVERITY_LABEL[k].toLowerCase()}`}</SeverityPill>
+                    ))}
+                  </div>
+                </>
+              )}
               {t.idle > 0 && <div className="mt-2 rounded-md bg-red-50 px-2 py-1 text-[11px] font-medium text-red-700">⚠ {t.idle} chofer(es) sin actividad &gt; 30 min</div>}
               {t.noClose > 0 && <div className="mt-1 rounded-md bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-800">⚠ {t.noClose} ruta(s) terminaron paradas y falta su cierre</div>}
               {!base && board && <div className="mt-1 rounded-md bg-slate-50 px-2 py-1 text-[11px] text-muted-foreground">La sucursal no tiene coordenadas: captúralas en Configuración → Sucursales para ver la bodega y el regreso.</div>}
@@ -257,8 +320,16 @@ export function LiveTower() {
                 </div>
               )}
               {board && !models.length && <div className="rounded-xl border bg-white/95 p-3 text-sm text-muted-foreground">Sin rutas para esta fecha.</div>}
-              {models.map((m) => (
-                <RouteCard key={m.route.id} route={m.route} color={m.color} selected={selRoute === m.route.id} onClick={() => selectRoute(m.route.id)}
+              {models.length > 1 && (
+                <div className="flex items-center justify-end gap-1 px-1 text-[11px] text-muted-foreground">
+                  Ordenar:
+                  {([["sev", "Urgencia"], ["dep", "Salida"]] as const).map(([k, l]) => (
+                    <button key={k} type="button" onClick={() => setSortBy(k)} className={cn("rounded-full px-2 py-0.5", sortBy === k ? "bg-foreground text-white" : "border bg-white hover:bg-muted")}>{l}</button>
+                  ))}
+                </div>
+              )}
+              {cards.map((m) => (
+                <RouteCard key={m.route.id} route={m.route} color={m.color} now={now} selected={selRoute === m.route.id} onClick={() => selectRoute(m.route.id)}
                   detail={detail?.routeId === m.route.id ? detail.kind : null}
                   onDetail={(kind) => { setSelRoute(m.route.id); setDetail((d) => (d?.routeId === m.route.id && d.kind === kind ? null : { routeId: m.route.id, kind })); }}
                   onContactDriver={() => contactDriver(m.route.id)} />
@@ -346,7 +417,7 @@ export function LiveTower() {
               : dock === "lanes"
               ? <LanesDock models={models} date={date} now={now} selectedRouteId={selRoute} selectedStopKey={selStop} onSelectRoute={selectRoute} onSelectStop={(r, s) => selectStop(r, s)} />
               : selModel
-                ? <StopsTable model={selModel} date={date} selectedStopKey={selStop} onSelectStop={(s) => selectStop(selModel.route.id, s)} onContact={(st) => contactStop(selModel.route.id, st.stopKey)} />
+                ? <StopsTable model={selModel} date={date} now={now} jump={stopsJump} onPrio={(st) => contactDriver(selModel.route.id, st)} selectedStopKey={selStop} onSelectStop={(s) => selectStop(selModel.route.id, s)} onContact={(st) => contactStop(selModel.route.id, st.stopKey)} />
                 : <p className="p-6 text-center text-sm text-muted-foreground">Selecciona una ruta.</p>}
           </div>
         </section>

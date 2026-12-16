@@ -1,8 +1,48 @@
 "use client";
 
 import { cn } from "@/lib/utils";
-import { Info, MessageCircle, Phone, Truck } from "lucide-react";
-import { dexBreakdown, dexShort, durLabel, hm, titleCase, vehicleLabel, type LivePackage, type LiveRoute } from "@/lib/services/monitoring/live-v2";
+import { CircleCheck, Flame, Info, MessageCircle, Phone, Timer, TriangleAlert, Truck, Wallet } from "lucide-react";
+import {
+  SEVERITY_LABEL, alertText, dexBreakdown, dexShort, durLabel, hm, money, titleCase, vehicleLabel,
+  type LivePackage, type LiveRoute, type RouteAlert, type RouteSeverity,
+} from "@/lib/services/monitoring/live-v2";
+
+const SEV_CLS: Record<RouteSeverity, string> = {
+  crit: "bg-rose-600 text-rose-50", warn: "bg-amber-600 text-amber-50", normal: "bg-indigo-100 text-indigo-800", done: "bg-emerald-600 text-emerald-50",
+};
+/** Semáforo de la ruta: CRÍTICA / ATENCIÓN / EN CURSO / CERRADA. */
+export function SeverityPill({ severity, className, children }: { severity: RouteSeverity; className?: string; children?: React.ReactNode }) {
+  return <span className={cn("inline-flex items-center whitespace-nowrap rounded-full px-2 py-px text-[10px] font-extrabold tracking-wide", SEV_CLS[severity], className)}>{children ?? SEVERITY_LABEL[severity]}</span>;
+}
+
+const ALERT_CLS = { critical: "bg-rose-100 text-rose-800", warning: "bg-amber-100 text-amber-800", info: "bg-blue-100 text-blue-800" } as const;
+const ALERT_ICON = { critical: Flame, warning: TriangleAlert, info: Info } as const;
+export function AlertIcon({ a, className }: { a: RouteAlert; className?: string }) {
+  const I = ALERT_ICON[a.severity];
+  return <span className={cn("inline-grid h-4 w-4 shrink-0 place-items-center rounded", ALERT_CLS[a.severity], className)}><I className="h-3 w-3" /></span>;
+}
+/** Chips de las alertas (las 3 más graves + "+N"). */
+export function AlertChips({ route, max = 3, className }: { route: LiveRoute; max?: number; className?: string }) {
+  const list = route.alerts ?? [];
+  if (!list.length) return null;
+  return (
+    <div className={cn("flex flex-wrap gap-1", className)}>
+      {list.slice(0, max).map((a) => {
+        const t = alertText(a, route.scanCode), I = ALERT_ICON[a.severity];
+        return <span key={a.code} title={t.long} className={cn("inline-flex items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-px text-[10.5px] font-semibold", ALERT_CLS[a.severity])}><I className="h-3 w-3" />{t.short}</span>;
+      })}
+      {list.length > max && <span title={list.slice(max).map((a) => alertText(a, route.scanCode).long).join("\n")} className="rounded-md bg-slate-100 px-1.5 py-px text-[10.5px] font-semibold text-slate-600">+{list.length - max}</span>}
+    </div>
+  );
+}
+
+/** Minutos desde la salida (o duración total si ya cerró). */
+export function elapsedMinutes(r: LiveRoute, now: number): number | null {
+  const start = Date.parse(r.startTime || r.createdAt);
+  if (isNaN(start) || r.phase === "notstarted") return null;
+  const end = r.routeClosedAt ? Date.parse(r.routeClosedAt) : now;
+  return Math.max(0, Math.round((end - start) / 60_000));
+}
 
 /** Fase de la ruta (la ruta termina con su cierre, no con la última entrega). */
 export function PhaseBadge({ route, className }: { route: LiveRoute; className?: string }) {
@@ -68,8 +108,10 @@ export function VehicleChip({ route, color, className }: { route: LiveRoute; col
   );
 }
 
-export function RouteCard({ route, color, selected, onClick, detail, onDetail, onContactDriver }: {
+export function RouteCard({ route, color, selected, onClick, detail, onDetail, onContactDriver, now }: {
   route: LiveRoute;
+  /** Reloj para el cronómetro. */
+  now: number;
   color: string;
   selected: boolean;
   onClick: () => void;
@@ -80,6 +122,8 @@ export function RouteCard({ route, color, selected, onClick, detail, onDetail, o
 }) {
   const t = route.totals;
   const hasPhone = route.drivers.some((d) => d.phone);
+  const el = elapsedMinutes(route, now);
+  const closed = route.phase === "closed";
   return (
     <div
       role="button"
@@ -109,12 +153,25 @@ export function RouteCard({ route, color, selected, onClick, detail, onDetail, o
           </span>
         )}
       </div>
+      <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px]">
+        {route.severity && <SeverityPill severity={route.severity} />}
+        {el != null && (
+          <span title={closed ? "Duración total (salida → cierre)" : "Tiempo desde la salida"} className={cn("flex items-center gap-1 font-mono font-semibold tabular-nums", route.severity === "crit" && "text-rose-700")}>
+            {closed ? <CircleCheck className="h-3 w-3" /> : <Timer className="h-3 w-3" />}{durLabel(el)}
+          </span>
+        )}
+        {route.cash?.count > 0 && (
+          <span title={`De ${money(route.cash.total)} · ${money(route.cash.pending)} pendiente`} className="flex items-center gap-1 font-semibold text-teal-700"><Wallet className="h-3 w-3" />{money(route.cash.collected)} en mano</span>
+        )}
+        {route.counts && <span className="ml-auto text-muted-foreground">{route.counts.normal} guías{route.counts.f2 ? ` · ${route.counts.f2} F2` : ""}</span>}
+      </div>
       <div className="mt-2"><ProgressBar route={route} /></div>
       <div className="mt-1.5 flex items-center justify-between text-[11px] tabular-nums">
         <span><b className="text-green-700">{t.delivered}</b> entreg. · <b className="text-red-700">{t.dex}</b> DEX · <b>{t.pending}</b> pend.</span>
         <span className="font-semibold">{t.packages ? Math.round((t.delivered / t.packages) * 100) : 0}%</span>
       </div>
       {t.dex > 0 && <DexChips packages={route.stops.flatMap((s) => s.packages)} className="mt-1.5" />}
+      <AlertChips route={route} className="mt-1.5" />
       <div className="mt-2 flex items-center justify-between gap-2">
         <PhaseBadge route={route} />
         {route.phase !== "closed" && route.closeEta && (

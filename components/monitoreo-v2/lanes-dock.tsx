@@ -3,7 +3,7 @@
 import { cn } from "@/lib/utils";
 import { STOP_COLOR, durLabel, hm, titleCase, vehicleLabel } from "@/lib/services/monitoring/live-v2";
 import { axisTicks, laneModel } from "@/lib/services/monitoring/live-v2-geo";
-import { PhaseBadge, VehicleChip } from "./route-card";
+import { PhaseBadge, SeverityPill, VehicleChip, elapsedMinutes } from "./route-card";
 import type { RouteModel } from "./live-tower";
 
 const H = 3_600_000;
@@ -67,8 +67,11 @@ export function LanesDock({ models, date, now, selectedRouteId, selectedStopKey,
                   <span className="truncate text-sm font-semibold">{titleCase(r.routeNames) || r.trackingNumber}</span>
                   <span className="ml-auto text-xs font-semibold tabular-nums">{visited}/{r.stops.length}</span>
                 </div>
-                <div className="truncate text-[11px] text-muted-foreground">{titleCase(r.driverNames)}</div>
-                <div className="mt-0.5"><PhaseBadge route={r} /></div>
+                <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                  <span className="truncate">{titleCase(r.driverNames)}</span>
+                  {(() => { const m = elapsedMinutes(r, now); return m == null ? null : <span className="ml-auto shrink-0 font-mono text-[10px] font-semibold tabular-nums text-foreground" title={r.routeClosedAt ? "Duración total" : "Tiempo desde la salida"}>⏱ {durLabel(m)}</span>; })()}
+                </div>
+                <div className="mt-0.5 flex items-center gap-1">{r.severity && <SeverityPill severity={r.severity} />}<PhaseBadge route={r} /></div>
               </div>
               <div className="relative h-11 rounded-md bg-slate-100">
                 <div className="absolute inset-y-3.5 rounded" style={{ left: `${X(lm.start)}%`, width: `${X(lm.end) - X(lm.start)}%`, background: `${m.color}22`, border: `1px solid ${m.color}66` }} />

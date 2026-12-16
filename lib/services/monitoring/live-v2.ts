@@ -23,6 +23,19 @@ export interface LivePackage {
   exceptionCode?: string | null;
   /** Resultado de un intento ANTERIOR a esta salida (guía que se volvió a mandar). */
   previous?: { status: string; exceptionCode: string | null; at: string } | null;
+  /** fedex | dhl (de shipmentType). */
+  carrier?: string | null;
+  /** Tiene el escaneo de la sucursal (67/44, de su config) del día de hoy. */
+  hasScanToday?: boolean;
+}
+
+export type RouteSeverity = "crit" | "warn" | "normal" | "done";
+export interface RouteAlert {
+  severity: "critical" | "warning" | "info";
+  code: "overdue" | "due_soon" | "long_gap" | "stalled" | "exceptions" | "no_scan" | "backlog";
+  value: number;
+  from?: string | null;
+  to?: string | null;
 }
 
 export interface LiveStop {
@@ -86,6 +99,17 @@ export interface LiveRoute {
   lastFedexCheckAt: string | null;
   coordsPending: boolean;
   totals: { packages: number; delivered: number; dex: number; pending: number; dueToday: number; paymentsPendingTotal: number };
+  /** Riesgo de Local Delay de lo PENDIENTE. backlog = rezago de días anteriores (no pinta la ruta de rojo). */
+  risk: { overdue: number; dueSoon: number; dueToday: number; backlog: number };
+  cash: { collected: number; total: number; pending: number; count: number };
+  scanCode: string | null;
+  /** El escaneo "de hoy" solo se evalúa viendo el día de hoy. */
+  scanApplies: boolean;
+  noScan: number;
+  counts: { normal: number; f2: number; fedex: number; dhl: number };
+  gaps: { avgMinutes: number | null; longest: { minutes: number; from: string | null; to: string | null } | null };
+  alerts: RouteAlert[];
+  severity: RouteSeverity;
   stops: LiveStop[];
 }
 
@@ -231,3 +255,42 @@ export const titleCase = (s: string | null | undefined) =>
 
 /** Lo que se pinta sobre el camión y en la tarjeta: código del vehículo (PMY-10…), o placas si no tiene. */
 export const vehicleLabel = (r: Pick<LiveRoute, "vehicle" | "vehiclePlate">) => r.vehicle?.code || r.vehicle?.plate || r.vehiclePlate || "";
+
+// ─── R3: semáforo, riesgo de Local Delay, cobros ───
+
+export const SEVERITY_LABEL: Record<RouteSeverity, string> = { crit: "CRÍTICA", warn: "ATENCIÓN", normal: "EN CURSO", done: "CERRADA" };
+export const SEVERITY_RANK: Record<RouteSeverity, number> = { crit: 0, warn: 1, normal: 2, done: 3 };
+
+const nm = (x: string | null | undefined) => titleCase(x) || "—";
+/** Texto corto (chip) y largo (panel) de una alerta. */
+export function alertText(a: RouteAlert, scanCode?: string | null): { short: string; long: string } {
+  const n = a.value, pl = n === 1 ? "" : "s";
+  switch (a.code) {
+    case "overdue": return { short: `${n} vencida${pl}`, long: `${n} guía${pl} con compromiso de HOY ya vencido y sin entregar — riesgo de Local Delay.` };
+    case "due_soon": return { short: `${n} por vencer`, long: `${n} guía${pl} vence${n === 1 ? "" : "n"} en menos de 45 min.` };
+    case "long_gap": return { short: `hueco ${durLabel(n)}`, long: `Hueco de ${durLabel(n)} entre "${nm(a.from)}" y "${nm(a.to)}".` };
+    case "stalled": return { short: `sin act. ${durLabel(n)}`, long: `Sin actividad hace ${durLabel(n)} con paradas pendientes.` };
+    case "exceptions": return { short: `${n} excepc.`, long: `${n} parada${pl} con DEX.` };
+    case "no_scan": return { short: `${n} sin scan ${scanCode ?? ""}`.trim(), long: `${n} guía${pl} FedEx pendiente${pl} sin el escaneo ${scanCode ?? "de la sucursal"} de hoy.` };
+    case "backlog": return { short: `${n} rezago`, long: `${n} guía${pl} de rezago: su compromiso venció en días anteriores (no cuenta para el semáforo).` };
+  }
+}
+
+export type DueBucket = "backlog" | "overdue" | "soon" | "today" | "later";
+const DAY_MS = 86_400_000;
+/** Inicio del día (00:00 Hermosillo, UTC-7 fijo) de una fecha YYYY-MM-DD. */
+export const hmoDayStart = (date: string) => Date.parse(`${date}T00:00:00-07:00`);
+/** Mismo criterio que el backend (live-v2.util dueBucket). */
+export function dueBucket(commitIso: string | null | undefined, now: number, date: string): DueBucket | null {
+  const c = commitIso ? Date.parse(commitIso) : NaN;
+  if (isNaN(c)) return null;
+  const d0 = hmoDayStart(date);
+  if (c < d0) return "backlog";
+  if (c < now) return "overdue";
+  if (c - now <= 45 * 60_000) return "soon";
+  if (c < d0 + DAY_MS) return "today";
+  return "later";
+}
+
+export const money = (n: number | null | undefined) =>
+  n == null ? "—" : n.toLocaleString("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 });

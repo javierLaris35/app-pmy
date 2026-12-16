@@ -4,10 +4,10 @@ import Link from "next/link";
 import { ExternalLink, Lock, MessageCircle, Phone, Route as RouteIcon, Truck, Wrench, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
-  daysUntil, hm, prettyPhone, titleCase, vehicleLabel,
+  alertText, daysUntil, durLabel, hm, money, prettyPhone, titleCase, vehicleLabel,
   type LiveContact, type LiveRoute,
 } from "@/lib/services/monitoring/live-v2";
-import { DexChips, PhaseBadge, type DetailKind } from "./route-card";
+import { AlertIcon, DexChips, PhaseBadge, SeverityPill, elapsedMinutes, type DetailKind } from "./route-card";
 
 const dmy = (iso: string | null | undefined) =>
   iso ? new Date(iso).toLocaleDateString("es-MX", { timeZone: "America/Hermosillo", day: "2-digit", month: "2-digit", year: "numeric" }) : "—";
@@ -103,6 +103,14 @@ export function DetailPanel({ route, color, kind, contacts, onClose, onContactDr
       {head(<RouteIcon className="h-4 w-4" />,
         <>{titleCase(route.routeNames) || "Sin ruta"}{route.routeCodes.length > 0 && <span className="font-normal text-muted-foreground"> · ruta {route.routeCodes.join(", ")}</span>}</>,
         [`Salida ${route.trackingNumber}`, vehicleLabel(route)].filter(Boolean).join(" · "))}
+      {route.alerts?.length > 0 && (
+        <div className="border-b bg-slate-50/60 px-4 py-2">
+          <div className="mb-1 flex items-center gap-2 text-[11px] font-semibold text-muted-foreground">Alertas <SeverityPill severity={route.severity} /></div>
+          {route.alerts.map((a) => (
+            <div key={a.code} className="flex items-start gap-1.5 py-0.5 text-[11px]"><AlertIcon a={a} className="mt-px" /><span>{alertText(a, route.scanCode).long}</span></div>
+          ))}
+        </div>
+      )}
       <div className="max-h-[52vh] overflow-y-auto px-4 py-2 text-xs">
         {route.drivers.length ? route.drivers.map((d) => (
           <div key={d.id}>
@@ -113,13 +121,36 @@ export function DetailPanel({ route, color, kind, contacts, onClose, onContactDr
         )) : <Row label="Chofer">Sin chofer asignado</Row>}
         <div className="my-1 border-t" />
         <Row label="Salida creada">{hm(route.createdAt)}{route.createdByName ? ` · ${titleCase(route.createdByName)}` : ""}</Row>
+        <Row label={route.routeClosedAt ? "Duración (salida → cierre)" : "Tiempo en ruta"}>{(() => { const m = elapsedMinutes(route, Date.now()); return m == null ? "—" : <span className="font-mono">{durLabel(m)}</span>; })()}</Row>
         <Row label="Paradas">{visited} de {route.stops.length} visitadas</Row>
         <Row label="Guías">
           {t.packages} · <span className="text-green-700">{t.delivered} entreg.</span> · <span className="text-red-700">{t.dex} DEX</span> · {t.pending} pend.
         </Row>
         {t.dex > 0 && <Row label="DEX"><DexChips packages={route.stops.flatMap((s) => s.packages)} full className="justify-end" /></Row>}
-        <Row label="Vencen hoy sin entregar">{t.dueToday ? <span className="text-red-700">{t.dueToday}</span> : "0"}</Row>
+        {route.risk && (
+          <Row label="Riesgo de Local Delay">
+            <span className="text-red-700">{route.risk.overdue} vencidas</span> · <span className="text-amber-700">{route.risk.dueSoon} por vencer</span> · {route.risk.dueToday} vencen hoy
+            {route.risk.backlog > 0 && <div className="text-[10px] font-normal text-muted-foreground">+ {route.risk.backlog} de rezago (días anteriores)</div>}
+          </Row>
+        )}
+        {route.cash && (
+          <Row label="Cobros">
+            {route.cash.count ? <><span className="text-teal-700">{money(route.cash.collected)} en mano</span><div className="text-[10px] font-normal text-muted-foreground">de {money(route.cash.total)} ({route.cash.count} guía{route.cash.count > 1 ? "s" : ""}) · {money(route.cash.pending)} pendiente</div></> : "Sin cobros"}
+          </Row>
+        )}
+        {route.counts && (
+          <Row label="Tipo de guías">{route.counts.normal} normales · {route.counts.f2} F2<div className="text-[10px] font-normal text-muted-foreground">{route.counts.fedex} FedEx · {route.counts.dhl} DHL</div></Row>
+        )}
+        {route.scanApplies && (
+          <Row label={`Escaneo ${route.scanCode ?? ""} de hoy`}>{route.noScan ? <span className="text-amber-700">{route.noScan} FedEx pendientes sin escaneo</span> : <span className="text-green-700">Todas con escaneo</span>}</Row>
+        )}
         <Row label="Ritmo">{route.paceCompletedPerHour ? `${route.paceCompletedPerHour} paradas/h` : "—"}</Row>
+        {route.gaps && <>
+          <Row label="Promedio entre paradas">{route.gaps.avgMinutes != null ? durLabel(route.gaps.avgMinutes) : "—"}</Row>
+          <Row label="Hueco más largo">
+            {route.gaps.longest ? <><span className={route.gaps.longest.minutes >= 30 ? "text-red-700" : ""}>{durLabel(route.gaps.longest.minutes)}</span><div className="text-[10px] font-normal text-muted-foreground">{titleCase(route.gaps.longest.from) || "—"} → {titleCase(route.gaps.longest.to) || "—"}</div></> : "—"}
+          </Row>
+        </>}
         <Row label="Último escaneo">{hm(route.lastActivityAt) || "—"}</Row>
         <Row label="Fase"><PhaseBadge route={route} /></Row>
         <Row label="Cierre">{route.routeClosedAt ? hm(route.routeClosedAt) : route.closeEta ? `Estimado ${hm(route.closeEta)}` : "—"}</Row>

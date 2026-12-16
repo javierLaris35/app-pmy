@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { along, axisTicks, estimateDriver, laneModel, mkLeg, nextProbableStop, straightLeg, type LL } from "./live-v2-geo";
 import type { LiveRoute, LiveStop } from "./live-v2";
-import { waNumber, waHref, prettyPhone, daysUntil, dexLabel, dexBreakdown } from "./live-v2";
+import { waNumber, waHref, prettyPhone, daysUntil, dexLabel, dexBreakdown, dueBucket, alertText } from "./live-v2";
 import { templatesFor } from "./live-v2-contact";
 
 const T = (hhmm: string) => Date.parse(`2026-12-13T${hhmm}:00Z`);
@@ -12,7 +12,10 @@ const route = (over: Partial<LiveRoute>): LiveRoute => ({
   id: "r", vehicle: null, routeCodes: [], drivers: [], createdByName: null, trackingNumber: "1", routeNames: "R", driverNames: "D", vehiclePlate: null, createdAt: new Date(T("15:00")).toISOString(), startTime: null,
   routeClosedAt: null, phase: "route", closeEta: null, idleMinutes: 0, minutesWithoutClosure: null, lastActivityAt: null, paceCompletedPerHour: null,
   returnMinutes: 30, lastFedexCheckAt: null, coordsPending: false,
-  totals: { packages: 0, delivered: 0, dex: 0, pending: 0, dueToday: 0, paymentsPendingTotal: 0 }, stops: [], ...over,
+  totals: { packages: 0, delivered: 0, dex: 0, pending: 0, dueToday: 0, paymentsPendingTotal: 0 },
+  risk: { overdue: 0, dueSoon: 0, dueToday: 0, backlog: 0 }, cash: { collected: 0, total: 0, pending: 0, count: 0 },
+  scanCode: "44", scanApplies: true, noScan: 0, counts: { normal: 0, f2: 0, fedex: 0, dhl: 0 },
+  gaps: { avgMinutes: null, longest: null }, alerts: [], severity: "normal", stops: [], ...over,
 });
 
 describe("along", () => {
@@ -151,5 +154,31 @@ describe("qué DEX fue", () => {
       { status: "direccion_incorrecta", exceptionCode: "03" }, { status: "entregado", exceptionCode: null },
     ]);
     expect(b).toEqual([{ label: "DEX08 · Cliente no disponible", n: 2 }, { label: "DEX03 · Dirección incorrecta", n: 1 }]);
+  });
+});
+
+describe("R3: riesgo de Local Delay, alertas y prioridad", () => {
+  const now = Date.parse("2026-12-13T20:00:00-07:00");
+  it("dueBucket separa el rezago de lo vencido hoy", () => {
+    expect(dueBucket("2026-12-12T18:00:00-07:00", now, "2026-12-13")).toBe("backlog");
+    expect(dueBucket("2026-12-13T10:30:00-07:00", now, "2026-12-13")).toBe("overdue");
+    expect(dueBucket("2026-12-13T20:30:00-07:00", now, "2026-12-13")).toBe("soon");
+    expect(dueBucket("2026-12-13T23:00:00-07:00", now, "2026-12-13")).toBe("today");
+    expect(dueBucket("2026-12-14T10:30:00-07:00", now, "2026-12-13")).toBe("later");
+    expect(dueBucket(null, now, "2026-12-13")).toBeNull();
+  });
+  it("alertText arma el chip y el texto largo", () => {
+    expect(alertText({ severity: "info", code: "no_scan", value: 3 }, "44").short).toBe("3 sin scan 44");
+    expect(alertText({ severity: "critical", code: "long_gap", value: 90, from: "ANA", to: "LUIS" }, "44").long).toContain('"Ana" y "Luis"');
+    expect(alertText({ severity: "info", code: "backlog", value: 2 }).long).toContain("no cuenta para el semáforo");
+  });
+  it("con parada en riesgo sugiere Prioridad de entrega con la guía pendiente", () => {
+    const st = { ...stop("S", null, null, "pending"), recipientName: "MARIA LOPEZ", recipientAddress: "CALLE 1",
+      packages: [{ trackingNumber: "111", status: "entregado" }, { trackingNumber: "222", status: "en_ruta" }] as any };
+    const r = route({ driverNames: "JUAN PEREZ" });
+    const t = templatesFor({ type: "driver", route: r, prio: st }, "PMY");
+    expect(t.suggested).toBe("prioridad_entrega");
+    expect(t.list.find((x) => x.key === "prioridad_entrega")!.text).toContain("guía 222 de Maria Lopez (CALLE 1)");
+    expect(templatesFor({ type: "driver", route: r }, "PMY").suggested).not.toBe("prioridad_entrega");
   });
 });
