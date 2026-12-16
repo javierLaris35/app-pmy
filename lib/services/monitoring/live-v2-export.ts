@@ -1,6 +1,7 @@
 import ExcelJS from "exceljs";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
+import { saveAs } from "file-saver";
 import {
   SEVERITY_LABEL, alertText, dexBreakdown, dexLabel, dexShort, durLabel, hm, money, titleCase, vehicleLabel,
   type LiveBoard, type LiveRoute, type RouteSeverity,
@@ -39,11 +40,11 @@ function routeRow(r: LiveRoute, now: number) {
 
 const fileBase = (b: LiveBoard) => `tablero_rutas_${(b.subsidiary.name || "sucursal").trim().replace(/\s+/g, "_")}_${b.date}`;
 
-function download(blob: Blob, name: string) {
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob); a.download = name; a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-}
+/**
+ * Descarga con file-saver, como el resto de la app. NO liberar el blob a los pocos
+ * segundos: si el navegador pregunta dónde guardar, el archivo sale vacío.
+ */
+const download = (blob: Blob, name: string) => saveAs(blob, name);
 
 /** Excel: hoja "Rutas" (una fila por ruta) + hoja "Guías" (todas las guías). */
 export async function exportBoardExcel(b: LiveBoard, now = Date.now()) {
