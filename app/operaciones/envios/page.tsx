@@ -59,7 +59,7 @@ function ShipmentsPage() {
 
   // EXPERIMENTAL: pegar datos FedEx. Gateado por RBAC (permiso
   // `operaciones.pegarFedex`): por defecto solo superadmin, habilitable a otros
-  // roles/usuarios desde Configuración. Igual que `monitoreoRutas`.
+  // roles/usuarios desde Configuración.
   const [isPasteModalOpen, setIsPasteModalOpen] = useState(false)
   const showPaste = hasPermission(user, "operaciones.pegarFedex")
 

@@ -10,7 +10,7 @@ import { TemplateEditor } from "@/components/configuracion/plantillas/template-e
 // Nota: el proyecto usa `output: "export"` (build estático empaquetado en Electron
 // vía electron-serve, ver main/main.cjs), por lo que una ruta dinámica `[id]` no es
 // viable — `next build` falla sin generateStaticParams() y los ids de plantilla no
-// se conocen en build time. Se sigue el patrón ya usado por app/monitoreo-rutas/page.tsx:
+// se conocen en build time. Patrón:
 // ruta estática + `useSearchParams()` (bajo Suspense) para llevar el id por query string.
 function TemplateEditorContent() {
   const searchParams = useSearchParams();
