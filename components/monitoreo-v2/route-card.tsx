@@ -34,9 +34,12 @@ export function RouteCard({ route, color, selected, onClick }: { route: LiveRout
     <button
       type="button"
       onClick={onClick}
-      className={cn("w-full rounded-xl border bg-white p-3 text-left shadow-sm transition hover:shadow-md", selected && "ring-2")}
-      style={selected ? ({ "--tw-ring-color": color } as React.CSSProperties) : undefined}
+      // Selección DENTRO de la caja (borde + sombra interior + barra lateral): un ring
+      // exterior lo recorta el contenedor con scroll.
+      className={cn("relative w-full overflow-hidden rounded-xl border bg-white p-3 text-left shadow-sm transition hover:shadow-md", selected && "shadow-md")}
+      style={selected ? { borderColor: color, boxShadow: `inset 0 0 0 1px ${color}`, background: `color-mix(in srgb, ${color} 5%, white)` } : undefined}
     >
+      {selected && <span className="absolute inset-y-0 left-0 w-1" style={{ background: color }} />}
       <div className="flex items-center gap-2">
         <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: color }} />
         <span className="truncate text-sm font-semibold">{titleCase(route.routeNames) || "Sin ruta"}</span>
