@@ -133,3 +133,27 @@ export function laneModel(route: LiveRoute, now: number): LaneModel {
   const projection = route.phase !== "closed" && eta && eta > now ? ([now, eta] as [number, number]) : null;
   return { start, end: closeAt ?? now, dots, gaps, noClose, projection, closeAt };
 }
+
+// ─── Eje de horas de los carriles ───
+const HOUR = 3_600_000;
+/** Hermosillo es UTC-7 fijo (sin horario de verano). */
+const HMO_OFFSET = 7 * HOUR;
+const TICK_STEPS_H = [1, 2, 3, 4, 6, 12, 24];
+
+/**
+ * Marcas del eje de tiempo de los carriles sin encimarse: elige el paso
+ * (1, 2, 3, 4, 6, 12 o 24 h) para que no haya más de `maxTicks` marcas y las
+ * alinea a horas redondas de Hermosillo. Las medianoches se marcan con el día
+ * (`dayStart: true`) porque una ruta sin cierre estira el eje varios días.
+ */
+export function axisTicks(t0: number, t1: number, maxTicks = 10): { t: number; dayStart: boolean }[] {
+  if (!(t1 > t0)) return [];
+  const spanH = (t1 - t0) / HOUR;
+  const stepH = TICK_STEPS_H.find((s) => spanH / s + 1 <= maxTicks) ?? Math.ceil(spanH / (maxTicks - 1) / 24) * 24;
+  const step = stepH * HOUR;
+  const out: { t: number; dayStart: boolean }[] = [];
+  for (let t = Math.ceil((t0 - HMO_OFFSET) / step) * step + HMO_OFFSET; t <= t1; t += step) {
+    out.push({ t, dayStart: (t - HMO_OFFSET) % (24 * HOUR) === 0 });
+  }
+  return out;
+}

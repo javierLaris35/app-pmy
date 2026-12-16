@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { along, estimateDriver, laneModel, mkLeg, nextProbableStop, straightLeg, type LL } from "./live-v2-geo";
+import { along, axisTicks, estimateDriver, laneModel, mkLeg, nextProbableStop, straightLeg, type LL } from "./live-v2-geo";
 import type { LiveRoute, LiveStop } from "./live-v2";
 import { waNumber, waHref, prettyPhone, daysUntil } from "./live-v2";
 import { templatesFor } from "./live-v2-contact";
@@ -115,4 +115,23 @@ describe("plantillas de contacto", () => {
     expect(t.suggested).toBe("reprogramar");
     expect(t.list.find((x) => x.key === "reprogramar")!.text).toContain("123");
   });
+});
+
+describe("eje de horas de los carriles", () => {
+  // 13/12/2026 08:00 Hermosillo = 15:00 UTC
+  const t0 = Date.UTC(2026, 11, 13, 15);
+  it("un día normal: una marca por hora", () => {
+    const ticks = axisTicks(t0, t0 + 8 * 3_600_000);
+    expect(ticks).toHaveLength(9);
+    expect(ticks[0].t).toBe(t0);
+  });
+  it("una ruta sin cierre de 2 días: pocas marcas, alineadas y con la medianoche marcada", () => {
+    const ticks = axisTicks(t0, t0 + 50 * 3_600_000);
+    expect(ticks.length).toBeLessThanOrEqual(10);
+    const step = ticks[1].t - ticks[0].t;
+    expect(step).toBe(6 * 3_600_000);
+    // 14/12 00:00 Hermosillo = 07:00 UTC
+    expect(ticks.find((x) => x.dayStart)?.t).toBe(Date.UTC(2026, 11, 14, 7));
+  });
+  it("rango vacío", () => expect(axisTicks(t0, t0)).toEqual([]));
 });

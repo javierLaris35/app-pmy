@@ -7,7 +7,7 @@ import { OperationHeader } from "@/components/shared/operation-header";
 import { SucursalSelector } from "@/components/sucursal-selector";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { PmySpinner } from "@/components/ui/pmy-loader";
+import { PmyLoader, PmySpinner } from "@/components/ui/pmy-loader";
 import { cn } from "@/lib/utils";
 import { toast } from "@/lib/toast";
 import { useAuthStore } from "@/store/auth.store";
@@ -45,13 +45,16 @@ const DOCK_MIN = 46, DOCK_DEFAULT = 300;
  * Monitoreo en vivo v2: torre de control (mapa) + carriles (dock inferior).
  * Pantalla NUEVA — no reemplaza Monitoreo de Rutas ni el monitoreo de operaciones.
  */
+/** Mensajes del loader institucional mientras llega el tablero. */
+const LIVE_LOADER_MESSAGES = ["Consultando las salidas a ruta", "Leyendo los escaneos de paquetes", "Calculando avance y ritmo", "Preparando el mapa"] as const;
+
 export function LiveTower() {
   const user = useAuthStore((s) => s.user);
   const [subsidiaryId, setSubsidiaryId] = useState<string>("");
   const [date, setDate] = useState<string>(todayHmo());
   useEffect(() => { if (!subsidiaryId && user?.subsidiary?.id) setSubsidiaryId(user.subsidiary.id); }, [user, subsidiaryId]);
 
-  const { board, events, contacts, addContact, freshIds, error, isLoading, isValidating, refresh, hmLoaded } = useLiveBoard(subsidiaryId, date);
+  const { board, loading, offline, events, contacts, addContact, freshIds, error, isValidating, refresh, hmLoaded } = useLiveBoard(subsidiaryId, date);
 
   // Panel de detalle (ruta / vehículo) y contacto (chofer / cliente).
   const [detail, setDetail] = useState<{ routeId: string; kind: DetailKind } | null>(null);
@@ -195,10 +198,21 @@ export function LiveTower() {
       <Button variant="outline" size="icon" className="h-9 w-9" onClick={refresh} disabled={isValidating} title="Actualizar ahora">
         {isValidating ? <PmySpinner className="h-4 w-4" /> : <RefreshCw className="h-4 w-4" />}
       </Button>
-      <div className="flex h-9 items-center gap-2 rounded-md border border-green-200 bg-green-50 px-3 text-xs text-green-800">
-        <span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-green-500 opacity-75" /><span className="relative inline-flex h-2 w-2 rounded-full bg-green-600" /></span>
-        <span className="font-semibold">EN VIVO</span>{hmLoaded && <span className="tabular-nums text-green-700">act. {hmLoaded}</span>}
-      </div>
+      {offline || (error && !board) ? (
+        <div className="flex h-9 items-center gap-2 rounded-md border border-red-200 bg-red-50 px-3 text-xs text-red-800" title="No hay respuesta del servidor; se reintenta solo">
+          <span className="h-2 w-2 rounded-full bg-red-600" />
+          <span className="font-semibold">SIN CONEXIÓN</span><span className="text-red-700">reintentando…</span>
+        </div>
+      ) : loading ? (
+        <div className="flex h-9 items-center gap-2 rounded-md border bg-muted/40 px-3 text-xs text-muted-foreground">
+          <PmySpinner className="h-3.5 w-3.5 text-primary" /><span className="font-semibold">CARGANDO</span>
+        </div>
+      ) : (
+        <div className="flex h-9 items-center gap-2 rounded-md border border-green-200 bg-green-50 px-3 text-xs text-green-800">
+          <span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-green-500 opacity-75" /><span className="relative inline-flex h-2 w-2 rounded-full bg-green-600" /></span>
+          <span className="font-semibold">EN VIVO</span>{hmLoaded && <span className="tabular-nums text-green-700">act. {hmLoaded}</span>}
+        </div>
+      )}
     </>
   );
 
@@ -235,8 +249,12 @@ export function LiveTower() {
               {!base && board && <div className="mt-1 rounded-md bg-slate-50 px-2 py-1 text-[11px] text-muted-foreground">La sucursal no tiene coordenadas: captúralas en Configuración → Sucursales para ver la bodega y el regreso.</div>}
             </div>
             <div className="min-h-0 flex-1 space-y-2 overflow-y-auto pr-1">
-              {isLoading && !board && <div className="flex items-center gap-2 rounded-xl border bg-white/95 p-3 text-sm"><PmySpinner className="h-4 w-4" />Cargando rutas…</div>}
-              {error && !board && <div className="rounded-xl border bg-white/95 p-3 text-sm text-red-700">No se pudo cargar el monitoreo.</div>}
+              {error && !board && (
+                <div className="rounded-xl border bg-white/95 p-3 text-sm text-red-700">
+                  No se pudo cargar el monitoreo. Se reintenta solo cada 20 s.
+                  <Button variant="outline" size="sm" className="mt-2 h-7 w-full" onClick={refresh}>Reintentar ahora</Button>
+                </div>
+              )}
               {board && !models.length && <div className="rounded-xl border bg-white/95 p-3 text-sm text-muted-foreground">Sin rutas para esta fecha.</div>}
               {models.map((m) => (
                 <RouteCard key={m.route.id} route={m.route} color={m.color} selected={selRoute === m.route.id} onClick={() => selectRoute(m.route.id)}
@@ -253,11 +271,21 @@ export function LiveTower() {
               <span className="ml-auto text-[11px] font-normal text-muted-foreground">cada 20 s</span>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto">
-              <ActivityFeed date={date} events={events} contacts={contacts} freshIds={freshIds} routes={models.map((m) => m.route)} colorOf={colorOf}
+              {loading ? (
+                <div className="flex items-center justify-center gap-2 p-6 text-xs text-muted-foreground"><PmySpinner className="h-4 w-4 text-primary" />Cargando actividad…</div>
+              ) : <ActivityFeed date={date} events={events} contacts={contacts} freshIds={freshIds} routes={models.map((m) => m.route)} colorOf={colorOf}
                 onPick={(e) => pick(e.dispatchId, e.stopKey)}
-                onPickContact={(c) => (c.stopKey ? pick(c.dispatchId, c.stopKey) : selectRoute(c.dispatchId))} />
+                onPickContact={(c) => (c.stopKey ? pick(c.dispatchId, c.stopKey) : selectRoute(c.dispatchId))} />}
             </div>
           </div>
+
+          {loading && (
+            <div className="absolute inset-0 z-[650] grid place-items-center bg-white/55 backdrop-blur-[2px]">
+              <div className="rounded-2xl border bg-white px-10 py-7 shadow-xl">
+                <PmyLoader size="md" messages={LIVE_LOADER_MESSAGES} />
+              </div>
+            </div>
+          )}
 
           {detail && (() => {
             const m = models.find((x) => x.route.id === detail.routeId);
@@ -312,7 +340,9 @@ export function LiveTower() {
             </button>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden pb-2">
-            {dock === "lanes"
+            {loading
+              ? <div className="flex items-center justify-center gap-2 p-6 text-sm text-muted-foreground"><PmySpinner className="h-4 w-4 text-primary" />Cargando rutas…</div>
+              : dock === "lanes"
               ? <LanesDock models={models} date={date} now={now} selectedRouteId={selRoute} selectedStopKey={selStop} onSelectRoute={selectRoute} onSelectStop={(r, s) => selectStop(r, s)} />
               : selModel
                 ? <StopsTable model={selModel} date={date} selectedStopKey={selStop} onSelectStop={(s) => selectStop(selModel.route.id, s)} onContact={(st) => contactStop(selModel.route.id, st.stopKey)} />

@@ -21,6 +21,13 @@ export function useLiveBoard(subsidiaryId: string, date: string) {
     () => fetchLiveBoard(subsidiaryId, date),
     { refreshInterval: REFRESH_MS, revalidateOnFocus: false, keepPreviousData: true },
   );
+  // keepPreviousData deja ver los datos de la sucursal/fecha anterior mientras
+  // llegan los nuevos: solo cuentan si son de la sucursal y fecha pedidas.
+  const current = !!data && data.subsidiary.id === subsidiaryId && data.date === date;
+  /** Cargando la sucursal/fecha elegida (aún no hay datos suyos). */
+  const loading = !!subsidiaryId && !current && !error;
+  /** Hubo datos pero la última actualización falló (servidor caído / sin red). */
+  const offline = !!error && current;
   const [loadedAt, setLoadedAt] = useState<number | null>(null);
   useEffect(() => { if (data) setLoadedAt(Date.now()); }, [data]);
 
@@ -86,5 +93,5 @@ export function useLiveBoard(subsidiaryId: string, date: string) {
     });
   }, [data]);
 
-  return { board: data, events, contacts, addContact: (c: LiveContact) => mergeContacts([c]), freshIds, error, isLoading, isValidating, refresh: () => mutate(), loadedAt, hmLoaded: loadedAt ? hm(loadedAt) : null };
+  return { board: current ? data : undefined, loading, offline, events, contacts, addContact: (c: LiveContact) => mergeContacts([c]), freshIds, error, isLoading, isValidating, refresh: () => mutate(), loadedAt, hmLoaded: loadedAt ? hm(loadedAt) : null };
 }

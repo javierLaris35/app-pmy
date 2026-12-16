@@ -2,7 +2,7 @@
 
 import { cn } from "@/lib/utils";
 import { STOP_COLOR, durLabel, hm, titleCase, vehicleLabel } from "@/lib/services/monitoring/live-v2";
-import { laneModel } from "@/lib/services/monitoring/live-v2-geo";
+import { axisTicks, laneModel } from "@/lib/services/monitoring/live-v2-geo";
 import { PhaseBadge, VehicleChip } from "./route-card";
 import type { RouteModel } from "./live-tower";
 
@@ -34,7 +34,9 @@ export function LanesDock({ models, date, now, selectedRouteId, selectedStopKey,
   if (!models.length) return <p className="p-6 text-center text-sm text-muted-foreground">No hay rutas para esta sucursal en la fecha seleccionada.</p>;
   const [t0, t1] = laneWindow(date, models, now);
   const X = (t: number) => Math.max(0, Math.min(100, ((t - t0) / (t1 - t0)) * 100));
-  const hours = Array.from({ length: Math.round((t1 - t0) / H) + 1 }, (_, i) => t0 + i * H);
+  // Sin encimarse: una ruta sin cierre estira el eje varios días.
+  const ticks = axisTicks(t0, t1);
+  const dayLabel = (t: number) => new Date(t).toLocaleDateString("es-MX", { timeZone: "America/Hermosillo", day: "numeric", month: "short" });
   const showNow = now >= t0 && now <= t1;
 
   return (
@@ -42,7 +44,14 @@ export function LanesDock({ models, date, now, selectedRouteId, selectedStopKey,
       <div className="grid grid-cols-[230px_1fr] gap-3 px-2 pb-1">
         <div className="text-[11px] text-muted-foreground">Ruta · chofer · fase</div>
         <div className="relative h-4 text-[10px] text-muted-foreground">
-          {hours.map((h, i) => <span key={h} className={cn("absolute", i === 0 ? "" : i === hours.length - 1 ? "-translate-x-full" : "-translate-x-1/2")} style={{ left: `${X(h)}%` }}>{hm(h)}</span>)}
+          {ticks.map(({ t, dayStart }) => {
+            const x = X(t);
+            return (
+              <span key={t} className={cn("absolute whitespace-nowrap", x < 3 ? "" : x > 97 ? "-translate-x-full" : "-translate-x-1/2", dayStart && "font-semibold text-foreground")} style={{ left: `${x}%` }}>
+                {dayStart ? dayLabel(t) : hm(t)}
+              </span>
+            );
+          })}
         </div>
       </div>
       <div className="space-y-1">
