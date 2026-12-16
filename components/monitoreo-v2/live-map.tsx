@@ -1,0 +1,181 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import "leaflet/dist/leaflet.css";
+import type { LiveBoard, LiveStop } from "@/lib/services/monitoring/live-v2";
+import { STOP_COLOR, statusLabel, isFinalStatus, DEX_STATUSES, hm, titleCase } from "@/lib/services/monitoring/live-v2";
+import { stopLL, type LL } from "@/lib/services/monitoring/live-v2-geo";
+import type { RouteModel } from "./live-tower";
+
+const TRUCK = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg>';
+const BASE_ICON = '<div style="width:26px;height:26px;border-radius:8px;background:hsl(0 72% 51%);color:#fff;display:grid;place-items:center;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.3)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M3 21V8l9-5 9 5v13"/><path d="M9 21v-6h6v6"/></svg></div>';
+const esc = (s: unknown) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
+
+function popupHtml(s: LiveStop) {
+  const rows = s.packages.map((p) => {
+    const cls = p.status.startsWith("entregado") ? "#15803d" : DEX_STATUSES.has(p.status) ? "#b91c1c" : "#475569";
+    return `<div style="display:flex;justify-content:space-between;gap:12px"><span style="font-family:ui-monospace,monospace">${esc(p.trackingNumber)}${p.isCharge ? " · F2" : ""}</span><span style="color:${cls}">${esc(statusLabel(p.status))}${p.statusAt && isFinalStatus(p.status) ? " " + hm(p.statusAt) : ""}</span></div>`;
+  }).join("");
+  return `<div style="min-width:230px;font-size:12px"><div style="font-weight:600">${esc(s.recipientName)}</div>
+    <div style="color:#737373">${esc(s.recipientAddress)} · CP ${esc(s.recipientZip)}${s.approx ? ' <span style="color:#b45309">(ubicación aprox.)</span>' : ""}</div>
+    <div style="margin-top:4px;font-size:11px">${s.sequence ? `Parada #${s.sequence} · llegó ${hm(s.arrivalAt)}` : "Sin visitar"}</div>
+    <div style="margin-top:6px;display:grid;gap:2px">${rows}</div></div>`;
+}
+
+interface Props {
+  board: LiveBoard | undefined;
+  models: RouteModel[];
+  selectedRouteId: string | null;
+  selectedStopKey: string | null;
+  onSelectRoute: (id: string) => void;
+  onSelectStop: (routeId: string, stopKey: string) => void;
+  /** Cambia cada vez que se pide volar a una parada (búsqueda, carril, tabla). */
+  focus: { routeId: string; stopKey: string; n: number } | null;
+  /** Cambia cada vez que se pide encuadrar una ruta. */
+  fitRoute: { routeId: string; n: number } | null;
+  /** Para recalcular el tamaño cuando el dock cambia de alto. */
+  sizeKey: number;
+}
+
+type RouteLayers = { path: any; ahead: any; drv: any; markers: Map<string, any> };
+
+export function LiveMap({ board, models, selectedRouteId, selectedStopKey, onSelectRoute, onSelectStop, focus, fitRoute, sizeKey }: Props) {
+  const el = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<any>(null);
+  const LRef = useRef<any>(null);
+  const layers = useRef(new Map<string, RouteLayers>());
+  const baseRef = useRef<any>(null);
+  const fittedRef = useRef<{ key: string; n: number; user: boolean } | null>(null);
+  const cbRef = useRef({ onSelectRoute, onSelectStop });
+  cbRef.current = { onSelectRoute, onSelectStop };
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      if (!el.current || mapRef.current) return;
+      const L = (await import("leaflet")).default;
+      if (cancelled || !el.current || mapRef.current) return;
+      LRef.current = L;
+      const map = L.map(el.current, { zoomControl: false, attributionControl: false }).setView([27.3, -109.9], 9);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19 }).addTo(map);
+      L.control.zoom({ position: "bottomright" }).addTo(map);
+      // Interacción del usuario (arrastre / rueda / pellizco) → se deja de reencuadrar solo.
+      const userMoved = () => { if (fittedRef.current) fittedRef.current.user = true; };
+      map.on("dragstart", userMoved);
+      el.current.addEventListener("wheel", userMoved, { passive: true });
+      el.current.addEventListener("touchstart", userMoved, { passive: true });
+      mapRef.current = map;
+      setReady(true);
+    })();
+    return () => {
+      cancelled = true;
+      mapRef.current?.remove();
+      mapRef.current = null;
+      layers.current.clear();
+      baseRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => { mapRef.current?.invalidateSize(); }, [sizeKey]);
+
+  // Sincroniza capas con los datos en cada render.
+  useEffect(() => {
+    const L = LRef.current, map = mapRef.current;
+    if (!ready || !L || !map || !board) return;
+    const base: LL | null = board.subsidiary.lat != null && board.subsidiary.lng != null ? [board.subsidiary.lat, board.subsidiary.lng] : null;
+    // La bodega cambia con la sucursal (y puede no tener coordenadas): se recrea.
+    const baseKey = base ? `${board.subsidiary.id}|${base.join(",")}` : null;
+    if (baseRef.current && baseRef.current._lv2Key !== baseKey) { map.removeLayer(baseRef.current); baseRef.current = null; }
+    if (base && !baseRef.current) {
+      baseRef.current = L.marker(base, { icon: L.divIcon({ className: "", html: BASE_ICON, iconSize: [26, 26], iconAnchor: [13, 13] }) }).addTo(map).bindTooltip(board.subsidiary.name || "Bodega");
+      baseRef.current._lv2Key = baseKey;
+    }
+
+    const alive = new Set(models.map((m) => m.route.id));
+    layers.current.forEach((ly, id) => {
+      if (alive.has(id)) return;
+      map.removeLayer(ly.path); map.removeLayer(ly.ahead); map.removeLayer(ly.drv); ly.markers.forEach((mk) => map.removeLayer(mk));
+      layers.current.delete(id);
+    });
+
+    for (const m of models) {
+      const r = m.route, on = !selectedRouteId || selectedRouteId === r.id, op = on ? 1 : 0.3;
+      let ly = layers.current.get(r.id);
+      if (!ly) {
+        const drv = L.marker(m.est.pos, { zIndexOffset: 1000, icon: L.divIcon({ className: "", html: `<div class="lv2-drv" style="--c:${m.color}">${TRUCK}</div>`, iconSize: [30, 30], iconAnchor: [15, 15] }) })
+          .addTo(map).bindTooltip("", { direction: "top", offset: [0, -14] });
+        drv.on("click", () => cbRef.current.onSelectRoute(r.id));
+        ly = { path: L.polyline([], { color: m.color, weight: 5, lineJoin: "round" }).addTo(map), ahead: L.polyline([], { color: m.color, weight: 3, dashArray: "2 8", lineCap: "round" }).addTo(map), drv, markers: new Map() };
+        layers.current.set(r.id, ly);
+      }
+      // Paradas
+      const seen = new Set<string>();
+      for (const s of r.stops) {
+        const ll = stopLL(s);
+        if (!ll) continue;
+        seen.add(s.stopKey);
+        let mk = ly.markers.get(s.stopKey);
+        if (!mk) {
+          mk = L.circleMarker(ll, { radius: 6, weight: 2, color: "#fff", fillOpacity: 1 }).addTo(map);
+          mk.on("click", () => cbRef.current.onSelectStop(r.id, s.stopKey));
+          ly.markers.set(s.stopKey, mk);
+        }
+        const sel = selectedStopKey === s.stopKey && selectedRouteId === r.id, isNext = m.next?.stopKey === s.stopKey;
+        mk.setLatLng(ll).setStyle({ fillColor: STOP_COLOR[s.state], fillOpacity: op, opacity: op, radius: sel ? 9 : isNext ? 8 : 6, color: sel ? "#111" : isNext ? m.color : "#fff", weight: sel || isNext ? 3 : 2 });
+        mk.bindPopup(popupHtml(s), { closeButton: false, autoPanPaddingTopLeft: [340, 20], autoPanPaddingBottomRight: [340, 20] });
+      }
+      ly.markers.forEach((mk, k) => { if (!seen.has(k)) { map.removeLayer(mk); ly!.markers.delete(k); } });
+      // Recorrido: sólido lo recorrido, punteado lo que falta del tramo actual.
+      const done: LL[] = m.roads.path.flatMap((l) => l.g);
+      if (m.est.leg) done.push(...m.est.leg.g.slice(0, m.est.cut), m.est.pos);
+      ly.path.setLatLngs(done).setStyle({ opacity: on ? 0.9 : 0.25 });
+      ly.ahead.setLatLngs(m.est.leg ? [m.est.pos, ...m.est.leg.g.slice(m.est.cut)] : []).setStyle({ opacity: on ? 0.95 : 0.25 });
+      ly.drv.setLatLng(m.est.pos).setOpacity(on ? 1 : 0.55);
+      const de = ly.drv.getElement()?.firstChild as HTMLElement | undefined;
+      if (de) { de.classList.toggle("idle", r.phase === "route" && r.idleMinutes >= 40); de.classList.toggle("stop", r.phase === "route" && m.est.mode === "stop" && r.idleMinutes < 40); }
+      const where = r.phase === "closed" ? "Ruta cerrada" : r.phase === "atbase" ? "En bodega · falta cierre" : r.phase === "returning" ? "Regresando a bodega" : m.next ? `Rumbo a: ${esc(m.next.recipientName)}` : "En ruta";
+      ly.drv.setTooltipContent(`<b>${esc(titleCase(r.driverNames))}</b><br>${where}<br><span style="color:#64748b">Posición estimada · último escaneo ${hm(r.lastActivityAt) || "—"}</span>`);
+    }
+
+    // Encuadre automático por sucursal/fecha: se reajusta mientras se van ubicando
+    // paradas (geocodificación en segundo plano) hasta que el usuario mueve el mapa.
+    const key = `${board.subsidiary.id}|${board.date}`;
+    if (fittedRef.current?.key !== key) fittedRef.current = { key, n: 0, user: false };
+    const fr = fittedRef.current!;
+    const pts = [...(base ? [base] : []), ...models.flatMap((m) => m.route.stops.map(stopLL).filter(Boolean) as LL[])];
+    if (!fr.user && pts.length > fr.n) {
+      map.fitBounds(L.latLngBounds(pts), { paddingTopLeft: [350, 30], paddingBottomRight: [350, 30], maxZoom: 14 });
+      fr.n = pts.length;
+    }
+  });
+
+  useEffect(() => {
+    const L = LRef.current, map = mapRef.current;
+    if (!fitRoute || !L || !map || !board) return;
+    if (fittedRef.current) fittedRef.current.user = true; // el usuario eligió qué ver
+    const m = models.find((x) => x.route.id === fitRoute.routeId);
+    const base: LL | null = board.subsidiary.lat != null && board.subsidiary.lng != null ? [board.subsidiary.lat, board.subsidiary.lng] : null;
+    const pts = [...(base ? [base] : []), ...(m?.route.stops.map(stopLL).filter(Boolean) as LL[] ?? [])];
+    if (pts.length) map.fitBounds(L.latLngBounds(pts), { paddingTopLeft: [350, 30], paddingBottomRight: [350, 30] });
+  }, [fitRoute?.n]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!focus || !map) return;
+    if (fittedRef.current) fittedRef.current.user = true;
+    const mk = layers.current.get(focus.routeId)?.markers.get(focus.stopKey);
+    if (!mk) return;
+    map.flyTo(mk.getLatLng(), 15, { duration: 0.6 });
+    setTimeout(() => mk.openPopup(), 650);
+  }, [focus?.n]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  return (
+    <>
+      <style>{`.lv2-drv{width:30px;height:30px;border-radius:9999px;background:var(--c);color:#fff;display:grid;place-items:center;border:2px solid #fff;animation:lv2pulse 2s infinite}
+        .lv2-drv.idle{animation:none;outline:3px solid #dc2626;outline-offset:2px}.lv2-drv.stop{animation:none;outline:3px solid #16a34a;outline-offset:2px}
+        @keyframes lv2pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--c) 60%,transparent)}70%{box-shadow:0 0 0 14px transparent}100%{box-shadow:0 0 0 0 transparent}}`}</style>
+      <div ref={el} className="absolute inset-0 z-0" />
+    </>
+  );
+}

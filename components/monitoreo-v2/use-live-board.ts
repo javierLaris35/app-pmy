@@ -1,0 +1,81 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import useSWR from "swr";
+import { toast } from "@/lib/toast";
+import {
+  fetchLiveBoard, fetchLiveEvents, DEX_STATUSES, statusLabel, titleCase, hm,
+  type LiveBoard, type LiveEvent,
+} from "@/lib/services/monitoring/live-v2";
+
+const REFRESH_MS = 20_000;
+
+/**
+ * Tablero en vivo: el board se refresca cada 20 s (el backend cachea FedEx 75 s,
+ * así que no importa cuántos lo tengan abierto) y el feed se pide incremental
+ * (`since`). Avisa con toast los DEX nuevos y cuando un chofer llega a bodega sin cierre.
+ */
+export function useLiveBoard(subsidiaryId: string, date: string) {
+  const { data, error, isLoading, isValidating, mutate } = useSWR<LiveBoard>(
+    subsidiaryId ? ["live-v2-board", subsidiaryId, date] : null,
+    () => fetchLiveBoard(subsidiaryId, date),
+    { refreshInterval: REFRESH_MS, revalidateOnFocus: false, keepPreviousData: true },
+  );
+  const [loadedAt, setLoadedAt] = useState<number | null>(null);
+  useEffect(() => { if (data) setLoadedAt(Date.now()); }, [data]);
+
+  // ── Feed incremental ──
+  const [events, setEvents] = useState<LiveEvent[]>([]);
+  const [freshIds, setFreshIds] = useState<Set<string>>(new Set());
+  const sinceRef = useRef<string | undefined>(undefined);
+  const routeNameRef = useRef(new Map<string, string>());
+  useEffect(() => {
+    data?.routes.forEach((r) => routeNameRef.current.set(r.id, titleCase(r.routeNames || r.trackingNumber)));
+  }, [data]);
+
+  useEffect(() => {
+    if (!subsidiaryId) return;
+    setEvents([]);
+    sinceRef.current = undefined;
+    let alive = true;
+    const tick = async () => {
+      try {
+        const first = !sinceRef.current;
+        const r = await fetchLiveEvents(subsidiaryId, date, sinceRef.current);
+        if (!alive || !r.events.length) return;
+        sinceRef.current = r.events.reduce((m, e) => (e.at > m ? e.at : m), sinceRef.current ?? "");
+        setEvents((prev) => {
+          const seen = new Set(prev.map((e) => e.id));
+          return [...r.events.filter((e) => !seen.has(e.id)), ...prev].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 300);
+        });
+        if (!first) {
+          setFreshIds(new Set(r.events.map((e) => e.id)));
+          r.events.filter((e) => DEX_STATUSES.has(e.status)).slice(0, 3).forEach((e) =>
+            toast.error(statusLabel(e.status), { description: `${routeNameRef.current.get(e.dispatchId) ?? ""} · ${e.trackingNumber} · ${e.recipientName ?? ""}` }),
+          );
+        }
+      } catch {
+        /* el feed es secundario: si falla, el tablero sigue */
+      }
+    };
+    tick();
+    const id = setInterval(tick, REFRESH_MS);
+    return () => { alive = false; clearInterval(id); };
+  }, [subsidiaryId, date]);
+
+  // ── Aviso: llegó a bodega y falta el cierre ──
+  const phasesRef = useRef(new Map<string, string>());
+  useEffect(() => {
+    data?.routes.forEach((r) => {
+      const prev = phasesRef.current.get(r.id);
+      if (prev && prev !== "atbase" && r.phase === "atbase") {
+        toast.warning(`${titleCase(r.routeNames)}: chofer en bodega, falta el cierre`, {
+          description: `${titleCase(r.driverNames)} · ${r.totals.delivered}/${r.totals.packages} entregados`,
+        });
+      }
+      phasesRef.current.set(r.id, r.phase);
+    });
+  }, [data]);
+
+  return { board: data, events, freshIds, error, isLoading, isValidating, refresh: () => mutate(), loadedAt, hmLoaded: loadedAt ? hm(loadedAt) : null };
+}

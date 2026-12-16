@@ -20,8 +20,8 @@ import { NavMenu } from "./nav-menu"
 import { NavSecondary } from "./nav-secondary"
 import { User } from "@/lib/types"
 import { useFilteredMenu } from "@/hooks/use-filtered-menu"
-import { Route as RouteIcon, Radio, GitCompare } from "lucide-react"
-import { hasPermission } from "@/lib/access/permissions"
+import { Route as RouteIcon, Radio, GitCompare, Radar } from "lucide-react"
+import { hasPermission, isSuperRole } from "@/lib/access/permissions"
 
 /** Accesos visibles SOLO en desarrollo (herramientas experimentales). */
 const IS_DEV = process.env.NODE_ENV === "development"
@@ -35,6 +35,11 @@ export function AppSidebar({ user, ...props }: { user: User }) {
   const monitoreoRutasItem = hasPermission(user, "monitoreoRutas")
     ? [{ title: "Monitoreo de Rutas", url: "/monitoreo-rutas", icon: Radio }]
     : []
+  // Monitoreo en vivo v2 (torre + carriles): pantalla nueva, convive con Monitoreo de Rutas.
+  // POR AHORA SOLO SUPERADMIN, por rol (no por permiso) — el backend también lo exige.
+  const monitoreoEnVivoItem = isSuperRole(user?.role)
+    ? [{ title: "Monitoreo en vivo v2", url: "/operaciones/monitoreo-en-vivo", icon: Radar }]
+    : []
   // Paridad FedEx (nuevo vs legacy): shadow, solo superadmin.
   const paridadItem = ["superadmin", "superamin"].includes((user?.role ?? "").toLowerCase())
     ? [{ title: "Paridad FedEx", url: "/dev/tracking-sync/paridad", icon: GitCompare }]
@@ -43,6 +48,7 @@ export function AppSidebar({ user, ...props }: { user: User }) {
     ...(sidebarMenu.secondary ?? []),
     ...(IS_DEV ? DEV_ITEMS : []),
     ...monitoreoRutasItem,
+    ...monitoreoEnVivoItem,
     ...paridadItem,
   ]
 
