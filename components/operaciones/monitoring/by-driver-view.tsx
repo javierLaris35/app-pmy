@@ -7,7 +7,7 @@ import { DataTable } from "@/components/data-table/data-table"
 import { toast } from "@/lib/toast"
 import { MonitoringInfo } from "./monitoring-types"
 import { STATUS_IGNORADOS, buildDestinationData } from "./monitoring-stats"
-import { amountOf, driverName, groupOf, isCollected, isToCollect, money, statusOf } from "./monitoring-model"
+import { vehicleLabel, amountOf, driverName, groupOf, isCollected, isToCollect, money, statusOf } from "./monitoring-model"
 
 interface DriverRow {
   id: string
@@ -52,7 +52,7 @@ export function ByDriverView({ packages, no67, code, showScan, captureRef }: {
       const porRec = list.filter(isToCollect)
       const recog = list.filter(isCollected)
       return {
-        id, driver: driverName(list[0]) || "Sin chofer", vehicle: d.vehicle?.name ?? "", plate: d.vehicle?.plateNumber ?? "", dispatch: d.trackingNumber ?? "",
+        id, driver: driverName(list[0]) || "Sin chofer", vehicle: vehicleLabel(d.vehicle, false), plate: d.vehicle?.plateNumber ?? "", dispatch: d.trackingNumber ?? "",
         total: list.length,
         ent: list.filter((p) => groupOf(p) === "entregado").length,
         dex: list.filter((p) => groupOf(p) === "dex").length,

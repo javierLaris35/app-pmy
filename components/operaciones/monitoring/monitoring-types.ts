@@ -31,7 +31,7 @@ export interface MonitoringInfo {
     status: string
     driver: any
     route?: string
-    vehicle: { name: string; plateNumber: string }
+    vehicle: { code?: string | null; name: string; plateNumber: string }
     subsidiary: { id: string; name: string }
   }
 }

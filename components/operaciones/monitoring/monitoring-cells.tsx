@@ -6,7 +6,7 @@ import { getStatusBadge } from "@/utils/shipment-status.utils"
 import { cn } from "@/lib/utils"
 import { MonitoringInfo } from "./monitoring-types"
 import { hmoDateTime } from "./monitoring-dates"
-import { dexLabel, driverName, dueOf, groupOf, hasPayment, isCollected, money, statusOf } from "./monitoring-model"
+import { vehicleLabel, dexLabel, driverName, dueOf, groupOf, hasPayment, isCollected, money, statusOf } from "./monitoring-model"
 
 export function StatusCell({ p }: { p: MonitoringInfo }) {
   const info = getStatusBadge(statusOf(p))
@@ -71,7 +71,7 @@ export function WhereCell({ p }: { p: MonitoringInfo }) {
         <Truck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
         <div className="min-w-0 max-w-[150px]">
           <p className="truncate">{driverName(p) || "Sin chofer"}</p>
-          {v && <p className="truncate text-[11px] text-muted-foreground">{[v.name, v.plateNumber].filter(Boolean).join(" · ")}</p>}
+          {v && <p className="truncate text-[11px] text-muted-foreground">{vehicleLabel(v)}</p>}
         </div>
       </div>
     )

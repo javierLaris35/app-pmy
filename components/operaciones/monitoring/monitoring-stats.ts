@@ -83,7 +83,7 @@ export const buildRoutePerformanceData = (packages: MonitoringInfo[]) => {
         dispatchTrackingNumber: pkg.packageDispatch?.trackingNumber || "N/A",
         driver: typeof driverName === 'string' ? driverName : "Chofer",
         route: pkg.packageDispatch?.route || "-",
-        vehicle: pkg.packageDispatch?.vehicle?.name || "N/A",
+        vehicle: [pkg.packageDispatch?.vehicle?.code, pkg.packageDispatch?.vehicle?.name].filter(Boolean).join(" · ") || "N/A",
         plates: pkg.packageDispatch?.vehicle?.plateNumber || "N/A",
         total: 0, entregado: 0, pendiente: 0, devuelto: 0, enRuta: 0,
         cobrosALiquidar: 0 // Campo para el PDF

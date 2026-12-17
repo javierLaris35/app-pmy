@@ -16,6 +16,7 @@ export interface Desembarque {
   numberOfPackages: number
   vehicle?: {
     id?: string
+    code?: string | null
     name?: string
     plateNumber?: string
   } | null
@@ -62,7 +63,7 @@ export function UnloadingSelect({
           <div className="flex items-center gap-3 flex-1 min-w-0">
             <PackageCheckIcon className="h-4 w-4 shrink-0 text-muted-foreground" />
             {selectedDesembarque && compact ? (
-              <span className="flex min-w-0 flex-1 items-center gap-2 text-left"><span className="truncate font-medium">{selectedDesembarque.trackingNumber}</span><span className="truncate text-xs text-muted-foreground">{formatDateToShortDate(selectedDesembarque.date)} · {selectedDesembarque.numberOfPackages} paq.</span></span>
+              <span className="flex min-w-0 flex-1 items-center gap-2 text-left"><span className="truncate font-medium">{selectedDesembarque.trackingNumber}</span><span className="truncate text-xs text-muted-foreground">{[selectedDesembarque.vehicle?.code, formatDateToShortDate(selectedDesembarque.date), `${selectedDesembarque.numberOfPackages} paq.`].filter(Boolean).join(" · ")}</span></span>
             ) : selectedDesembarque ? (
               <div className="flex flex-col min-w-0 flex-1 text-left">
                 <div className="flex items-center justify-between gap-2">
@@ -76,7 +77,7 @@ export function UnloadingSelect({
 
                 <span className="text-sm text-muted-foreground truncate flex items-center gap-2">
                   <Truck className="h-4 w-4 shrink-0 opacity-70" />
-                  {selectedDesembarque.vehicle?.name || "Sin vehículo"} •{" "}
+                  {[selectedDesembarque.vehicle?.code, selectedDesembarque.vehicle?.name].filter(Boolean).join(" · ") || "Sin vehículo"} •{" "}
                   {selectedDesembarque.numberOfPackages} paquetes
                 </span>
               </div>
@@ -144,7 +145,7 @@ export function UnloadingSelect({
                           bg-blue-100 text-blue-700 border border-blue-200"
                       >
                         <Truck className="h-3.5 w-3.5" />
-                        {desembarque.vehicle?.name || "Sin vehículo"}
+                        {[desembarque.vehicle?.code, desembarque.vehicle?.name].filter(Boolean).join(" · ") || "Sin vehículo"}
                       </Badge>
 
                       {/* Paquetes */}

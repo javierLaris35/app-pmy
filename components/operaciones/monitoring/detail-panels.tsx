@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils"
 import { getStatusBadge } from "@/utils/shipment-status.utils"
 import { MonitoringInfo } from "./monitoring-types"
 import { hmoDateTime, todayHmo } from "./monitoring-dates"
-import { PanelKind, amountOf, dexLabel, driverName, dueOf, groupOf, hasPayment, isCollected, isToCollect, money } from "./monitoring-model"
+import { PanelKind, vehicleLabel, amountOf, dexLabel, driverName, dueOf, groupOf, hasPayment, isCollected, isToCollect, money } from "./monitoring-model"
 import { DueCell, PayCell, StatusCell, TrackingCell, WhereCell } from "./monitoring-cells"
 import { exportRowsToExcel } from "./monitoring-excel"
 import { SidePanel } from "./side-panel"
@@ -27,7 +27,7 @@ const TONE: Record<Chip["tone"], string> = {
 }
 
 const Addr = ({ t }: { t?: string }) => <span className="block max-w-[200px] truncate" title={t}>{t || "—"}</span>
-const driverPlate = (p: MonitoringInfo) => `${driverName(p)}${p.packageDispatch?.vehicle?.plateNumber ? ` - ${p.packageDispatch.vehicle.plateNumber}` : ""}`
+const driverPlate = (p: MonitoringInfo) => [driverName(p), vehicleLabel(p.packageDispatch?.vehicle)].filter(Boolean).join(" - ")
 const payText = (p: MonitoringInfo) => (p.shipmentData.payment ? `${p.shipmentData.payment.type} $${Number(p.shipmentData.payment.amount).toFixed(2)}` : "")
 const countBy = <T,>(list: T[], key: (x: T) => string) => {
   const m: Record<string, number> = {}
@@ -47,7 +47,7 @@ const cPay: ColumnDef<P> = { id: "pago", accessorFn: (r) => Number(r.shipmentDat
 const cDriver: ColumnDef<P> = {
   id: "chofer", accessorFn: (r) => driverName(r), header: "Chofer",
   cell: ({ row }) => row.original.packageDispatch
-    ? <div><p className="whitespace-nowrap">{driverName(row.original) || "—"}</p><p className="whitespace-nowrap text-[11px] text-muted-foreground">{row.original.packageDispatch.vehicle?.plateNumber}</p></div>
+    ? <div><p className="whitespace-nowrap">{driverName(row.original) || "—"}</p><p className="whitespace-nowrap text-[11px] text-muted-foreground">{vehicleLabel(row.original.packageDispatch.vehicle)}</p></div>
     : <span className="text-muted-foreground">—</span>,
 }
 const PAY_COLS: ColumnDef<P>[] = [cTracking, cName, cAddr, cZip, cDest, cDriver, cStatus, cPay]
@@ -202,6 +202,7 @@ export function DetailPanels({
           CP: p.shipmentData.recipientZip || "",
           Destino: p.shipmentData.destination || "",
           Chofer: driverName(p),
+          Unidad: p.packageDispatch?.vehicle?.code || "",
           Placas: p.packageDispatch?.vehicle?.plateNumber || "",
           Estado: getLabelShipmentStatus(p.shipmentData.shipmentStatus),
           "Fecha compromiso": hmoDateTime(p.shipmentData.commitDateTime),

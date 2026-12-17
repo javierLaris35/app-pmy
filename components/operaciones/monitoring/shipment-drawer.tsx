@@ -9,7 +9,7 @@ import { formatMexicanPhoneNumber } from "@/lib/utils"
 import { toast } from "@/lib/toast"
 import { MonitoringInfo } from "./monitoring-types"
 import { hmoDateTime } from "./monitoring-dates"
-import { dexLabel, driverName, groupOf, hasPayment, isCollected, money, trackingUrl } from "./monitoring-model"
+import { vehicleLabel, dexLabel, driverName, groupOf, hasPayment, isCollected, money, trackingUrl } from "./monitoring-model"
 import { DueCell, StatusCell } from "./monitoring-cells"
 import { SidePanel } from "./side-panel"
 
@@ -85,7 +85,7 @@ export function ShipmentDrawer({ pkg, onClose, no67, code, level = 1 }: {
               </div>
               <div>
                 <dt className="text-xs text-muted-foreground">Ubicación</dt>
-                <dd>{pkg.packageDispatch ? `${driverName(pkg) || "Sin chofer"} · ${pkg.packageDispatch.vehicle?.plateNumber ?? ""}` : `En bodega · ${Number(s.daysInWareHouse) || 0} días`}</dd>
+                <dd>{pkg.packageDispatch ? [driverName(pkg) || "Sin chofer", vehicleLabel(pkg.packageDispatch.vehicle)].filter(Boolean).join(" · ") : `En bodega · ${Number(s.daysInWareHouse) || 0} días`}</dd>
               </div>
               {s.dexCode && <div><dt className="text-xs text-muted-foreground">Código DEX</dt><dd className="font-medium text-red-700">{dexLabel(s.dexCode)}</dd></div>}
               {s.consolidated?.consNumber && <div><dt className="text-xs text-muted-foreground">Consolidado</dt><dd className="tabular-nums">{s.consolidated.consNumber}</dd></div>}

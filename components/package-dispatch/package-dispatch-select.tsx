@@ -14,6 +14,7 @@ export interface Ruta {
   trackingNumber: string
   driver: string
   vehicle: {
+    code?: string | null,
     name: string,
     plateNumber: string
   } | null
@@ -49,7 +50,7 @@ export function PackageDispatchSelect({
   const selectedRuta = rutas.find((r) => r.id === value)
 
   const filteredRutas = rutas.filter((ruta) =>
-    `${ruta.trackingNumber} ${ruta.driver} ${ruta.vehicle?.name} ${ruta.vehicle?.plateNumber} ${ruta.route}`
+    `${ruta.trackingNumber} ${ruta.driver} ${ruta.vehicle?.code ?? ""} ${ruta.vehicle?.name} ${ruta.vehicle?.plateNumber} ${ruta.route}`
       .toLowerCase()
       .includes(searchQuery.toLowerCase()),
   )
@@ -81,7 +82,7 @@ export function PackageDispatchSelect({
           <div className="flex items-center gap-3 flex-1 min-w-0">
             <Truck className="h-4 w-4 shrink-0 text-muted-foreground" />
             {selectedRuta && compact ? (
-              <span className="flex min-w-0 flex-1 items-center gap-2 text-left"><span className="truncate font-medium">{selectedRuta.trackingNumber}</span><span className="truncate text-xs text-muted-foreground">{selectedRuta.driver}{selectedRuta.vehicle?.plateNumber ? ` · ${selectedRuta.vehicle.plateNumber}` : ""}</span></span>
+              <span className="flex min-w-0 flex-1 items-center gap-2 text-left"><span className="truncate font-medium">{selectedRuta.trackingNumber}</span><span className="truncate text-xs text-muted-foreground">{[selectedRuta.driver, selectedRuta.vehicle?.code, selectedRuta.vehicle?.plateNumber].filter(Boolean).join(" · ")}</span></span>
             ) : selectedRuta ? (
               <div className="flex items-center gap-2 min-w-0 flex-1">
                 <span className="font-medium truncate">
@@ -90,7 +91,7 @@ export function PackageDispatchSelect({
                   <span className="text-sm text-muted-foreground">{formatDateToShortDate(selectedRuta.createdAt)}</span>
                 </span>
                 <span className="text-muted-foreground text-sm truncate">
-                  {selectedRuta.driver} {selectedRuta.vehicle?.plateNumber ? `• ${selectedRuta.vehicle.plateNumber}` : ""}
+                  {[selectedRuta.driver, selectedRuta.vehicle?.code, selectedRuta.vehicle?.plateNumber].filter(Boolean).join(" • ")}
                 </span>
               </div>
             ) : (
@@ -162,7 +163,7 @@ export function PackageDispatchSelect({
                       <span>{ruta.driver}</span>
                       <span>•</span>
                       <span>
-                        {ruta.vehicle ? `${ruta.vehicle.name} (${ruta.vehicle.plateNumber})` : "Sin vehículo asignado"}
+                        {ruta.vehicle ? `${[ruta.vehicle.code, ruta.vehicle.name].filter(Boolean).join(" · ")} (${ruta.vehicle.plateNumber})` : "Sin vehículo asignado"}
                       </span>
                     </div>
 

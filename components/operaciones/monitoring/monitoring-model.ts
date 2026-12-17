@@ -100,3 +100,11 @@ export const trackingUrl = (p: MonitoringInfo) =>
   String(p.shipmentData.shipmentType).toLowerCase() === "dhl"
     ? `https://www.dhl.com/mx-es/home/rastreo.html?tracking-id=${p.shipmentData.trackingNumber}`
     : `https://www.fedex.com/fedextrack/?trknbr=${p.shipmentData.trackingNumber}`
+
+/** Unidad legible: código (PMY-03), nombre y placas, sin repetir. */
+export function vehicleLabel(v?: { code?: string | null; name?: string | null; plateNumber?: string | null } | null, withPlate = true): string {
+  if (!v) return ""
+  const parts = [v.code, v.name, withPlate ? v.plateNumber : null].map((x) => (x ?? "").trim()).filter(Boolean)
+  const norm = (x: string) => x.toLowerCase().replace(/[^a-z0-9]/g, "")
+  return parts.filter((x, i) => parts.findIndex((y) => norm(y) === norm(x)) === i).join(" · ")
+}

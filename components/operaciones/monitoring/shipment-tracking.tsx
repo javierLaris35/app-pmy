@@ -34,7 +34,7 @@ import { useMonitoringData } from "./hooks/use-monitoring-data"
 import { useMonitoringStats } from "./hooks/use-monitoring-stats"
 import { useNo67, type EntityType } from "./hooks/use-operation-alerts"
 import { hmoDateTime, rangeFor, todayHmo } from "./monitoring-dates"
-import { FilterKey, PanelKind, dexLabel, groupOf } from "./monitoring-model"
+import { FilterKey, PanelKind, dexLabel, groupOf, vehicleLabel } from "./monitoring-model"
 import { ContextStrip, SummaryTiles, type ContextItem } from "./monitoring-summary"
 import { MonitoringTable } from "./monitoring-table"
 import { DetailPanels } from "./detail-panels"
@@ -195,7 +195,7 @@ export default function TrackingPage() {
           </span>
         ),
         items: [
-          { icon: Truck, value: [r?.vehicle?.name, r?.vehicle?.plateNumber].filter(Boolean).join(" · ") || "Sin vehículo" },
+          { icon: Truck, value: vehicleLabel(r?.vehicle) || "Sin vehículo" },
           { icon: Clock, value: `Salió ${hmoDateTime(r?.createdAt) || "—"}` },
           ...(r?.status ? [{ value: <Badge variant="outline" className="font-medium">{r.status}</Badge> }] : []),
         ],
@@ -217,7 +217,7 @@ export default function TrackingPage() {
         lead: <span><span className="block text-xs text-muted-foreground">Desembarque</span><span className="block font-semibold tabular-nums">{d?.trackingNumber ?? ""}</span></span>,
         items: [
           { icon: CalendarDays, value: formatDateToShortDate(d?.date as string) || "—" },
-          ...(d?.vehicle ? [{ icon: Truck, value: [d.vehicle.name, d.vehicle.plateNumber].filter(Boolean).join(" · ") }] : []),
+          ...(d?.vehicle ? [{ icon: Truck, value: vehicleLabel(d.vehicle) }] : []),
           spread,
         ],
       }
