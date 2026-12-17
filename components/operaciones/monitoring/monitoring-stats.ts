@@ -18,6 +18,9 @@ export const STATUS_NO_ENTREGADOS = [
   "direccion_incorrecta",
   "cliente_no_encontrado",
   "devuelto_a_fedex",
+  "no_se_pudo_recolectar_el_cobro", // DEX93
+  "restriccion_seguridad_ubicacion", // DEX05
+  "demora_en_entrega", // DEX84
 ]
 
 export const calculateStats = (packages: MonitoringInfo[]): PackageStats => {

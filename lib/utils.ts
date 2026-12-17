@@ -342,6 +342,11 @@ export const statusMap = {
     color: "bg-rose-50 text-rose-700 ring-rose-700/10",
   },
 
+  restriccion_seguridad_ubicacion: {
+    label: "Restricción de Seguridad",
+    color: "bg-orange-50 text-orange-700 ring-orange-700/10",
+  },
+
   devuelto_a_fedex: {
     label: "Devuelto a FedEx",
     color: "bg-rose-50 text-rose-700 ring-rose-700/10",
