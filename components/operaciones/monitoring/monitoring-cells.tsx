@@ -69,7 +69,7 @@ export function WhereCell({ p }: { p: MonitoringInfo }) {
     return (
       <div className="flex items-start gap-1.5 text-sm">
         <Truck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-        <div className="min-w-0">
+        <div className="min-w-0 max-w-[150px]">
           <p className="truncate">{driverName(p) || "Sin chofer"}</p>
           {v && <p className="truncate text-[11px] text-muted-foreground">{[v.name, v.plateNumber].filter(Boolean).join(" · ")}</p>}
         </div>
@@ -104,7 +104,7 @@ export function Scan67Cell({ p, no67, code }: { p: MonitoringInfo; no67: Set<str
 export function RecipientCell({ p }: { p: MonitoringInfo }) {
   const s = p.shipmentData
   return (
-    <div className="max-w-[240px]">
+    <div className="max-w-[180px]">
       <p className="truncate">{s.recipientName || "—"}</p>
       <p className="truncate text-[11px] text-muted-foreground">{[s.destination, s.recipientZip && `CP ${s.recipientZip}`].filter(Boolean).join(" · ")}</p>
     </div>
