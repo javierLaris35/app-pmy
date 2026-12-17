@@ -1,12 +1,12 @@
 "use client"
 
-import { useState, useEffect, useRef } from "react"
-import { Check, ChevronsUpDown, MapPin } from "lucide-react"
+import { useState, useEffect, useRef, useMemo } from "react"
+import { ChevronDown, MapPin } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { Badge } from "@/components/ui/badge"
+import { CheckBox, MultiBar, MultiSummary, PickerFooter, norm } from "./picker-kit"
 import { useAuthStore } from "@/store/auth.store"
 import { getRoutesBySucursalId } from "@/lib/services/routes"
 import { Route } from "@/lib/types"
@@ -98,80 +98,66 @@ export function RutaSelector({
       .map(selected => selected.name);
   };
 
-  return (
-    <div className="space-y-2">
-      <Popover open={open} onOpenChange={setOpen} modal={isInsideModal}>
-        <PopoverTrigger asChild>
-          <Button
-            variant="outline"
-            role="combobox"
-            aria-expanded={open}
-            className="w-full justify-between bg-transparent"
-            disabled={disabled || isLoading || !effectiveSubsidiaryId}
-          >
-            <div className="flex items-center gap-2">
-              <MapPin className="h-4 w-4" />
-              {!effectiveSubsidiaryId
-                ? "Selecciona una sucursal primero"
-                : selectedRutas.length === 0 
-                ? "Seleccionar rutas..." 
-                : `${selectedRutas.length} ruta(s) seleccionada(s)`}
-            </div>
-            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-          </Button>
-        </PopoverTrigger>
-        
-        <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0">
-          <Command>
-            <CommandInput placeholder="Buscar ruta..." />
-            {/* ✅ CORRECCIÓN AQUÍ: El max-h va en el CommandList, SIN overflow-y-auto manual */}
-            <CommandList className="max-h-64">
-              <CommandEmpty>
-                {!effectiveSubsidiaryId 
-                  ? "Selecciona una sucursal primero" 
-                  : isLoading
-                  ? "Cargando rutas..."
-                  : "No se encontraron rutas."}
-              </CommandEmpty>
-              {/* ✅ CORRECCIÓN AQUÍ: CommandGroup totalmente limpio */}
-              <CommandGroup>
-                {rutas.map((ruta) => (
-                  <CommandItem 
-                    key={ruta.id} 
-                    value={ruta.name} 
-                    onSelect={() => handleSelect(ruta.id)}
-                  >
-                    <Check
-                      className={cn(
-                        "mr-2 h-4 w-4", 
-                        selectedRutas.some(r => r.id === ruta.id) ? "opacity-100" : "opacity-0"
-                      )}
-                    />
-                    <div className="flex flex-col">
-                      <span className="font-medium">{ruta.name}</span>
-                      {ruta.code && (
-                        <span className="text-sm text-muted-foreground">
-                          {ruta.code}
-                        </span>
-                      )}
-                    </div>
-                  </CommandItem>
-                ))}
-              </CommandGroup>
-            </CommandList>
-          </Command>
-        </PopoverContent>
-      </Popover>
+  const [query, setQuery] = useState("")
+  const visible = useMemo(() => {
+    const q = norm(query.trim())
+    return [...rutas]
+      .sort((a, b) => a.name.localeCompare(b.name, "es"))
+      .filter((r) => !q || norm(`${r.name} ${r.code ?? ""}`).includes(q))
+  }, [rutas, query])
+  const selectedNames = getSelectedNames()
 
-      {selectedRutas.length > 0 && (
-        <div className="flex flex-wrap gap-1">
-          {getSelectedNames().map((name, index) => (
-            <Badge key={index} variant="secondary" className="text-xs">
-              {name}
-            </Badge>
-          ))}
-        </div>
-      )}
-    </div>
+  return (
+    <Popover open={open} onOpenChange={(o) => { setOpen(o); if (!o) setQuery("") }} modal={isInsideModal}>
+      <PopoverTrigger asChild>
+        <Button
+          variant="outline"
+          role="combobox"
+          aria-expanded={open}
+          className="h-9 w-full justify-start gap-2 bg-transparent px-3 font-normal"
+          disabled={disabled || isLoading || !effectiveSubsidiaryId}
+          title={selectedNames.join(", ") || undefined}
+        >
+          <MapPin className="h-4 w-4 shrink-0 text-muted-foreground" />
+          <MultiSummary
+            names={selectedNames}
+            placeholder={!effectiveSubsidiaryId ? "Selecciona una sucursal primero" : isLoading ? "Cargando rutas…" : "Seleccionar rutas…"}
+          />
+          <ChevronDown className="ml-auto h-4 w-4 shrink-0 opacity-50" />
+        </Button>
+      </PopoverTrigger>
+
+      <PopoverContent className="w-[max(var(--radix-popover-trigger-width),300px)] p-0" align="start">
+        <Command shouldFilter={false} loop>
+          <CommandInput placeholder="Buscar ruta…" value={query} onValueChange={setQuery} />
+          <MultiBar
+            selectedCount={selectedRutas.length}
+            visibleCount={visible.length}
+            filtered={!!query.trim()}
+            onAll={() => onSelectionChange([...selectedRutas, ...visible.filter((r) => !selectedRutas.some((s) => s.id === r.id))])}
+            onClear={() => onSelectionChange([])}
+          />
+          <CommandList className="max-h-[320px]">
+            <CommandEmpty>
+              {!effectiveSubsidiaryId ? "Selecciona una sucursal primero" : isLoading ? "Cargando rutas…" : query ? `Ninguna ruta coincide con "${query}".` : "No hay rutas."}
+            </CommandEmpty>
+            <CommandGroup>
+              {visible.map((ruta) => {
+                const on = selectedRutas.some((r) => r.id === ruta.id)
+                return (
+                  <CommandItem key={ruta.id} value={ruta.id} onSelect={() => handleSelect(ruta.id)} className="gap-2.5 px-2 py-1.5">
+                    <CheckBox on={on} />
+                    <MapPin className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                    <span className="truncate">{ruta.name}</span>
+                    {ruta.code && <span className="ml-auto shrink-0 text-[11px] text-muted-foreground">{ruta.code}</span>}
+                  </CommandItem>
+                )
+              })}
+            </CommandGroup>
+          </CommandList>
+          <PickerFooter shown={visible.length} total={rutas.length} noun="rutas" />
+        </Command>
+      </PopoverContent>
+    </Popover>
   )
 }

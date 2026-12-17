@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { FilterPill, GroupHeading, PickerFooter, STICKY_GROUP, SizeBar, calendarDay as dayKey, dayHeading, groupConsecutive, norm, shortDay } from "@/components/selectors/picker-kit"
 
 export interface Consolidado {
   id: string
@@ -26,24 +27,6 @@ interface ConsolidadoSelectProps {
   compact?: boolean
 }
 
-const DOW = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"]
-const MON = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
-
-/** Día calendario del consolidado (YYYY-MM-DD), tal como viene en el string (igual que formatShortDate). */
-const dayKey = (s: string) => s?.match(/^(\d{4}-\d{2}-\d{2})/)?.[1] ?? ""
-const toDate = (key: string) => { const [y, m, d] = key.split("-").map(Number); return new Date(y, m - 1, d) }
-/** Hoy en Hermosillo (día de negocio). */
-const todayKey = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Hermosillo" }).format(new Date())
-const shortDay = (key: string) => { if (!key) return ""; const d = toDate(key); return `${d.getDate()} ${MON[d.getMonth()]}` }
-function dayHeading(key: string) {
-  if (!key) return "Sin fecha"
-  const d = toDate(key)
-  const base = `${DOW[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}`
-  const diff = Math.round((toDate(todayKey()).getTime() - d.getTime()) / 864e5)
-  return diff === 0 ? `Hoy · ${base}` : diff === 1 ? `Ayer · ${base}` : base
-}
-
-const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "")
 const typeKey = (t: string) => (norm(t || "").includes("aereo") ? "AEREO" : (t || "").toUpperCase())
 const typeLabel = (t: string) => (typeKey(t) === "AEREO" ? "Aéreo" : t ? t.charAt(0).toUpperCase() + t.slice(1).toLowerCase() : "—")
 const TypeIcon = ({ type, className }: { type: string; className?: string }) =>
@@ -86,14 +69,7 @@ export function ConsolidadoSelect({
       .filter((c) => carrier === "all" || (isDhl(c.carrier) ? "DHL" : "FEDEX") === carrier)
       .filter((c) => !q || norm(`${c.consNumber} ${c.type} ${typeLabel(c.type)} ${c.numberOfPackages} ${c.carrier}`).includes(q))
       .sort((a, b) => dayKey(b.date).localeCompare(dayKey(a.date)))
-    const out: { key: string; items: Consolidado[] }[] = []
-    list.forEach((c) => {
-      const k = dayKey(c.date)
-      const g = out[out.length - 1]
-      if (g && g.key === k) g.items.push(c)
-      else out.push({ key: k, items: [c] })
-    })
-    return out
+    return groupConsecutive(list, (c) => dayKey(c.date))
   }, [consolidados, query, type, carrier])
   const shown = groups.reduce((a, g) => a + g.items.length, 0)
 
@@ -101,20 +77,6 @@ export function ConsolidadoSelect({
     onValueChange?.(id === value ? "" : id)
     setOpen(false)
   }
-
-  const Pill = ({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) => (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={on}
-      className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs transition-colors",
-        on ? "border-foreground bg-foreground text-background" : "text-muted-foreground hover:text-foreground",
-      )}
-    >
-      {children}
-    </button>
-  )
 
   return (
     <Popover open={open} onOpenChange={(o) => { setOpen(o); if (!o) setQuery("") }}>
@@ -149,17 +111,15 @@ export function ConsolidadoSelect({
 
           {(types.length > 1 || mixedCarriers) && (
             <div className="flex flex-wrap items-center gap-1 border-b px-3 py-2">
-              <Pill on={type === "all"} onClick={() => setType("all")}>Todos<span className="tabular-nums opacity-70">{consolidados.length}</span></Pill>
+              <FilterPill on={type === "all"} onClick={() => setType("all")} count={consolidados.length}>Todos</FilterPill>
               {types.map(([k, n]) => (
-                <Pill key={k} on={type === k} onClick={() => setType(type === k ? "all" : k)}>
-                  {typeLabel(k)}<span className="tabular-nums opacity-70">{n}</span>
-                </Pill>
+                <FilterPill key={k} on={type === k} onClick={() => setType(type === k ? "all" : k)} count={n}>{typeLabel(k)}</FilterPill>
               ))}
               {mixedCarriers && (
                 <>
                   <span className="mx-1 h-4 w-px bg-border" />
                   {["FEDEX", "DHL"].map((c) => (
-                    <Pill key={c} on={carrier === c} onClick={() => setCarrier(carrier === c ? "all" : c)}>{c === "DHL" ? "DHL" : "FedEx"}</Pill>
+                    <FilterPill key={c} on={carrier === c} onClick={() => setCarrier(carrier === c ? "all" : c)}>{c === "DHL" ? "DHL" : "FedEx"}</FilterPill>
                   ))}
                 </>
               )}
@@ -173,13 +133,8 @@ export function ConsolidadoSelect({
             {groups.map((g) => (
               <CommandGroup
                 key={g.key || "none"}
-                className="[&_[cmdk-group-heading]]:sticky [&_[cmdk-group-heading]]:top-0 [&_[cmdk-group-heading]]:z-10 [&_[cmdk-group-heading]]:bg-popover/95 [&_[cmdk-group-heading]]:backdrop-blur"
-                heading={
-                  <span className="flex justify-between">
-                    <span>{dayHeading(g.key)}</span>
-                    <span className="tabular-nums">{g.items.length} · {g.items.reduce((a, c) => a + (c.numberOfPackages || 0), 0)} paq.</span>
-                  </span>
-                }
+                className={STICKY_GROUP}
+                heading={<GroupHeading label={dayHeading(g.key)} summary={`${g.items.length} · ${g.items.reduce((a, c) => a + (c.numberOfPackages || 0), 0)} paq.`} />}
               >
                 {g.items.map((c) => {
                   const on = c.id === value
@@ -197,10 +152,8 @@ export function ConsolidadoSelect({
                       </span>
                       <span className="w-10"><CarrierMark carrier={c.carrier} /></span>
                       <span className="ml-auto flex items-center gap-2">
-                        <span className="h-1 w-14 overflow-hidden rounded-full bg-muted">
-                          <span className="block h-full rounded-full bg-slate-400" style={{ width: `${Math.max(6, ((c.numberOfPackages || 0) / max) * 100)}%` }} />
-                        </span>
-                        <span className="w-14 text-right text-xs tabular-nums">{c.numberOfPackages} paq.</span>
+                        <SizeBar value={c.numberOfPackages} max={max} />
+                        <span className="w-16 whitespace-nowrap text-right text-xs tabular-nums">{c.numberOfPackages} paq.</span>
                       </span>
                     </CommandItem>
                   )
@@ -209,10 +162,7 @@ export function ConsolidadoSelect({
             ))}
           </CommandList>
 
-          <div className="flex items-center justify-between border-t bg-muted/40 px-3 py-2 text-[11px] text-muted-foreground">
-            <span>{shown} de {consolidados.length} consolidados</span>
-            <span className="whitespace-nowrap">↑ ↓ · Enter · Esc</span>
-          </div>
+          <PickerFooter shown={shown} total={consolidados.length} noun="consolidados" />
         </Command>
       </PopoverContent>
     </Popover>
