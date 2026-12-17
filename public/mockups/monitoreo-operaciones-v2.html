@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Mockup · Monitoreo (rediseño) — PMY App</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+<script>
+  tailwind.config = { theme: { extend: {
+    fontFamily: { sans: ["Inter", "ui-sans-serif", "system-ui"] },
+    colors: {
+      border: "hsl(0 0% 89.8%)", foreground: "hsl(20 14.3% 4.1%)",
+      primary: { DEFAULT: "hsl(0 72% 51%)", foreground: "hsl(60 9.1% 97.8%)" },
+      muted: { DEFAULT: "hsl(0 0% 96.1%)", foreground: "hsl(0 0% 45.1%)" },
+      sidebar: { DEFAULT: "hsl(30 70% 96%)", foreground: "hsl(26 53% 27%)", primary: "hsl(0 68% 51%)", accent: "hsl(45 100% 56%)", border: "hsl(26 33% 85%)" },
+      ink: { 50: "#f6f7f9", 100: "#eceef2", 200: "#d5d9e0", 300: "#aeb5c2", 400: "#7d8696", 500: "#5b6474", 600: "#434b59", 700: "#323844", 800: "#22262f", 900: "#15181e" },
+    },
+  } } };
+</script>
+<style>
+  body { font-family: Inter, ui-sans-serif, system-ui; font-feature-settings: "cv11", "ss01"; }
+  .tnum { font-variant-numeric: tabular-nums; }
+  .scroll-soft::-webkit-scrollbar { width: 6px; height: 6px; } .scroll-soft::-webkit-scrollbar-thumb { background: #d5d9e0; border-radius: 9999px; }
+  i[data-lucide] { display: inline-flex; }
+  :focus-visible { outline: 2px solid hsl(0 72% 51%); outline-offset: 2px; }
+  .live { width: 7px; height: 7px; border-radius: 9999px; background: #16a34a; box-shadow: 0 0 0 0 rgba(22,163,74,.5); animation: pl 2s infinite; }
+  @keyframes pl { 70% { box-shadow: 0 0 0 7px rgba(22,163,74,0); } 100% { box-shadow: 0 0 0 0 rgba(22,163,74,0); } }
+  @media (prefers-reduced-motion: reduce) { .live { animation: none; } }
+  .tile { transition: border-color .15s, box-shadow .15s; }
+  .tile:hover { border-color: #aeb5c2; }
+  .tile.on { border-color: hsl(0 72% 51%); box-shadow: 0 0 0 1px hsl(0 72% 51%); }
+  tbody tr:hover { background: #f6f7f9; }
+  tbody tr.on { background: #fff7ed; }
+  button, header span, th { white-space: nowrap; }
+  .drawer { transform: translateX(100%); transition: transform .2s ease; }
+  .drawer.open { transform: none; }
+  #opt li::marker { color: #aeb5c2; }
+</style>
+</head>
+<body class="bg-white text-foreground antialiased">
+
+<!-- Barra de la MAQUETA (no es parte del diseño) -->
+<div class="fixed bottom-3 left-1/2 z-[2000] flex -translate-x-1/2 items-center gap-1 rounded-full border bg-white/95 p-1 text-xs shadow-lg backdrop-blur">
+  <span class="px-2 font-semibold text-ink-500">Maqueta</span>
+  <button id="optBtn" class="flex items-center gap-1 rounded-full bg-ink-900 px-3 py-1 font-semibold text-white"><i data-lucide="cpu" class="h-3.5 w-3.5"></i>Qué cambia por dentro</button>
+  <span class="px-2 text-[11px] text-ink-400">Datos ficticios · 16 dic, 13:40</span>
+</div>
+
+<div class="flex h-screen overflow-hidden">
+  <aside class="hidden h-screen w-60 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground lg:flex">
+    <div class="flex h-16 items-center gap-2.5 px-3 pt-2">
+      <div class="flex size-12 items-center justify-center overflow-hidden rounded-lg bg-sidebar-primary/10"><img src="/logo-app.png" alt="PMY App" class="size-full object-contain" /></div>
+      <div class="grid leading-tight"><span class="text-sm font-semibold">PMY App</span><span class="text-xs text-muted-foreground">v2.7.0</span></div>
+    </div>
+    <nav class="scroll-soft mt-3 flex-1 space-y-4 overflow-y-auto px-2 text-sm">
+      <div><p class="px-2 pb-1 text-xs font-medium text-sidebar-foreground/70">General</p>
+        <a class="flex items-center gap-2 rounded-md px-2 py-1.5"><i data-lucide="home" class="h-4 w-4"></i>Inicio</a></div>
+      <div><p class="px-2 pb-1 text-xs font-medium text-sidebar-foreground/70">Operaciones</p>
+        <a class="flex items-center gap-2 rounded-md px-2 py-1.5"><i data-lucide="layers-3" class="h-4 w-4"></i>Consolidados</a>
+        <a class="flex items-center gap-2 rounded-md px-2 py-1.5"><i data-lucide="package-open" class="h-4 w-4"></i>Desembarques</a>
+        <a class="flex items-center gap-2 rounded-md px-2 py-1.5"><i data-lucide="truck" class="h-4 w-4"></i>Salidas a ruta</a>
+        <a class="flex items-center gap-2 rounded-md bg-sidebar-accent/40 px-2 py-1.5 font-medium"><i data-lucide="activity" class="h-4 w-4"></i>Monitoreo</a>
+        <a class="flex items-center gap-2 rounded-md px-2 py-1.5"><i data-lucide="radar" class="h-4 w-4"></i>Monitoreo en vivo</a>
+        <a class="flex items-center gap-2 rounded-md px-2 py-1.5"><i data-lucide="lock" class="h-4 w-4"></i>Cierres de ruta</a></div>
+    </nav>
+    <div class="flex items-center gap-2 border-t border-sidebar-border p-3">
+      <div class="grid h-8 w-8 place-items-center rounded-full bg-sidebar-primary text-xs font-semibold text-white">JL</div>
+      <div class="grid text-xs leading-tight"><span class="font-medium">Javier Laris</span><span class="text-muted-foreground">superadmin</span></div>
+    </div>
+  </aside>
+  <main id="app" class="relative flex min-w-0 flex-1 flex-col"></main>
+</div>
+
+<div id="shade" class="fixed inset-0 z-[1500] hidden bg-ink-900/20"></div>
+<aside id="drawer" class="drawer fixed right-0 top-0 z-[1600] flex h-screen w-[440px] max-w-full flex-col border-l border-ink-200 bg-white shadow-2xl"></aside>
+<div id="opt" class="fixed inset-0 z-[1900] hidden items-center justify-center bg-ink-900/30 p-6"></div>
+
+<script>
+/* ======================= DATOS FICTICIOS ======================= */
+let seed = 7; const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+const pick = a => a[Math.floor(rnd() * a.length)];
+const money = n => "$" + n.toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const hm = h => `${Math.floor(h)}:${String(Math.round((h % 1) * 60)).padStart(2, "0")}`;
+const NOW = 13 + 40 / 60;
+
+const ROUTES = [
+  { id: "R-01", drv: "Jesús Ramírez", veh: "Nissan NP300", plate: "VN-4821", out: 8.2, n: 58 },
+  { id: "R-02", drv: "Ana Leyva", veh: "Hiace", plate: "VT-1190", out: 8.05, n: 52 },
+  { id: "R-03", drv: "Luis Valenzuela", veh: "Nissan NP300", plate: "VN-7733", out: 8.4, n: 64 },
+  { id: "R-04", drv: "Carlos Soto", veh: "Ram ProMaster", plate: "VR-0057", out: 8.3, n: 47 },
+  { id: "R-05", drv: "Martín Castro", veh: "Hiace", plate: "VT-6612", out: 8.7, n: 38 },
+];
+const NAMES = ["Ferretería El Mayo", "Abarrotes Lupita", "María García R.", "Farmacia San José", "Jorge López P.", "Refaccionaria Yaqui", "Carmen Hernández V.", "Taller Delgado", "Papelería Luna", "Alberto Ruiz M.", "Clínica Valle", "Tienda La Palma", "Elena Verdugo S.", "Agro Insumos Cajeme", "Luis Montaño T.", "Consultorio Bórquez"];
+const STREETS = ["Calle 200", "Av. Miguel Alemán", "Blvd. Rodolfo Elías Calles", "Calle Sufragio Efectivo", "Av. Tabasco", "Calle Guerrero", "Blvd. Ramírez", "Calle Jalisco"];
+const CPS = ["85000", "85010", "85065", "85130", "85150", "85210", "85260", "85203"];
+const DEX = [["DEX08", "Cliente no disponible"], ["DEX03", "Dirección incorrecta"], ["DEX07", "Rechazado"], ["DEX17", "Cambio de fecha solicitado"], ["DEX12", "Negocio cerrado"]];
+const guia = () => String(Math.floor(3e11 + rnd() * 6.9e11));
+
+function build(route, n, cons) {
+  const rows = [];
+  for (let i = 0; i < n; i++) {
+    const x = rnd();
+    let st = x < .55 ? "entregado" : x < .64 ? "dex" : x < .97 ? "en_ruta" : "en_bodega";
+    if (route.id === "R-05" && st === "entregado" && rnd() < .45) st = "en_ruta";
+    const dx = st === "dex" ? pick(DEX) : null;
+    const has67 = st === "entregado" || st === "dex" ? rnd() > .03 : rnd() > .2;
+    const pay = rnd() < .16 ? { type: rnd() < .8 ? "COD" : "FTC", amount: Math.round((350 + rnd() * 3200) / 10) * 10 } : null;
+    const evt = st === "entregado" ? 9 + rnd() * (NOW - 9) : st === "dex" ? 9.5 + rnd() * (NOW - 9.5) : route.out + rnd() * .6;
+    const late = rnd() < .06;
+    rows.push({
+      g: guia(), st, dx, has67, t67: has67 ? route.out - .3 + rnd() * .35 : null, pay,
+      name: pick(NAMES), addr: `${pick(STREETS)} ${Math.floor(100 + rnd() * 2400)}`, cp: pick(CPS),
+      due: late ? "15 dic" : "Hoy 18:00", late, evt, r: route, cons: cons || "CONS-0412", des: "DES-2291",
+      prio: rnd() < .12, days: st === "en_bodega" ? 1 + Math.floor(rnd() * 4) : 0,
+    });
+  }
+  return rows;
+}
+const BY_ROUTE = Object.fromEntries(ROUTES.map(r => [r.id, build(r, r.n)]));
+const ALL = Object.values(BY_ROUTE).flat();
+// Consolidado: 4 rutas + 11 guías aún en bodega
+const BODEGA = build({ id: "—", drv: "", veh: "", plate: "", out: 7 }, 11).map(p => ({ ...p, st: "en_bodega", dx: null, has67: false, t67: null, r: null, days: 1 + Math.floor(rnd() * 4) }));
+
+const ENT = {
+  ruta: ROUTES.map(r => ({ id: r.id, label: `${r.id} · ${r.drv}`, sub: `${r.veh} ${r.plate} · salió ${hm(r.out)} · ${r.n} guías`, rows: () => BY_ROUTE[r.id], route: r })),
+  consolidado: [
+    { id: "CONS-0412", label: "CONS-0412", sub: "Ordinario · 15 dic 22:10 · 259 guías", rows: () => [...ALL.slice(0, 248), ...BODEGA] },
+    { id: "CONS-0411", label: "CONS-0411", sub: "Aéreo · 15 dic 06:40 · 112 guías", rows: () => ALL.slice(150, 262) },
+  ],
+  desembarque: [
+    { id: "DES-2291", label: "DES-2291", sub: "16 dic 06:55 · validado · 259 guías", rows: () => [...ALL.slice(0, 248), ...BODEGA] },
+    { id: "DES-2290", label: "DES-2290", sub: "15 dic 07:10 · validado · 205 guías", rows: () => ALL.slice(40, 245) },
+  ],
+};
+
+/* ======================= ESTADO ======================= */
+const S = { tipo: "ruta", ent: 2, filt: "todo", q: "", vista: "guias", sel: null, picker: false, exp: false, sort: "prio" };
+const CODE = "67"; // viene de la config de la sucursal (monitorFedexCode67 / 44)
+
+/* ======================= CÁLCULOS ======================= */
+function stats(rows) {
+  const ent = rows.filter(p => p.st === "entregado"), dex = rows.filter(p => p.st === "dex");
+  const ruta = rows.filter(p => p.st === "en_ruta"), bod = rows.filter(p => p.st === "en_bodega");
+  const conCobro = rows.filter(p => p.pay);
+  const recog = conCobro.filter(p => p.st === "entregado"), porRec = conCobro.filter(p => p.st !== "entregado");
+  const sum = a => a.reduce((s, p) => s + p.pay.amount, 0);
+  const sin67 = rows.filter(p => !p.has67 && p.st !== "en_bodega");
+  const dexBy = {}; dex.forEach(p => dexBy[p.dx[0]] = (dexBy[p.dx[0]] || 0) + 1);
+  return { n: rows.length, ent: ent.length, dex: dex.length, ruta: ruta.length, bod: bod.length, recog: recog.length, recogAmt: sum(recog), porRec: porRec.length, porRecAmt: sum(porRec), con67: rows.length - sin67.length - bod.length, sin67: sin67.length, salieron: rows.length - bod.length, dexBy, late: rows.filter(p => p.late && p.st !== "entregado").length };
+}
+const FILTERS = {
+  todo: { label: "Todas", f: () => true },
+  pend: { label: "Pendientes", f: p => p.st === "en_ruta" || p.st === "en_bodega" },
+  ent: { label: "Entregadas", f: p => p.st === "entregado" },
+  dex: { label: "DEX", f: p => p.st === "dex" },
+  porRec: { label: "Cobro por recoger", f: p => p.pay && p.st !== "entregado" },
+  recog: { label: "Cobro recogido", f: p => p.pay && p.st === "entregado" },
+  sin67: { label: `Sin ${CODE}`, f: p => !p.has67 && p.st !== "en_bodega" },
+  bod: { label: "En bodega", f: p => p.st === "en_bodega" },
+};
+const STATUS = {
+  entregado: { label: "Entregado", cls: "bg-green-50 text-green-700 ring-green-600/20", ic: "check-circle-2" },
+  en_ruta: { label: "En ruta", cls: "bg-sky-50 text-sky-700 ring-sky-600/20", ic: "truck" },
+  en_bodega: { label: "En bodega", cls: "bg-amber-50 text-amber-800 ring-amber-600/20", ic: "warehouse" },
+  dex: { label: "DEX", cls: "bg-red-50 text-red-700 ring-red-600/20", ic: "circle-x" },
+};
+const prioRank = p => p.st === "dex" ? 0 : (p.pay && p.st !== "entregado") ? 1 : (!p.has67 && p.st !== "en_bodega") ? 2 : p.late && p.st !== "entregado" ? 3 : p.st === "en_ruta" ? 4 : p.st === "en_bodega" ? 5 : 6;
+
+/* ======================= RENDER ======================= */
+const cur = () => ENT[S.tipo][S.ent] || ENT[S.tipo][0];
+
+function header() {
+  const e = cur();
+  const seg = ["consolidado", "desembarque", "ruta"].map(t => `<button data-tipo="${t}" class="rounded-md px-3 py-1.5 text-sm ${S.tipo === t ? "bg-white font-semibold shadow-sm ring-1 ring-ink-200" : "text-ink-500 hover:text-ink-800"}">${t[0].toUpperCase() + t.slice(1)}</button>`).join("");
+  return `<header class="z-[1000] shrink-0 border-b border-ink-100 bg-white/90 backdrop-blur">
+    <div class="flex flex-wrap items-center gap-3 px-4 py-2.5 md:px-6">
+      <span class="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-primary to-primary/80 text-primary-foreground shadow-sm ring-1 ring-primary/20"><i data-lucide="activity" class="h-5 w-5"></i></span>
+      <div class="min-w-0"><h1 class="text-lg font-semibold tracking-tight">Monitoreo</h1><p class="text-sm text-ink-500">Entregas, DEX, cobros y escaneo ${CODE} por consolidado, desembarque o ruta</p></div>
+      <div class="ml-auto flex flex-wrap items-center gap-2">
+        <div class="flex rounded-lg bg-ink-100 p-0.5">${seg}</div>
+        <div class="relative">
+          <button id="pickBtn" class="flex h-9 w-72 items-center gap-2 rounded-md border border-ink-200 bg-white px-3 text-left text-sm hover:border-ink-300">
+            <i data-lucide="${S.tipo === "ruta" ? "truck" : S.tipo === "consolidado" ? "layers-3" : "package-open"}" class="h-4 w-4 shrink-0 text-ink-400"></i>
+            <span class="truncate font-medium">${e.label}</span><i data-lucide="chevrons-up-down" class="ml-auto h-4 w-4 text-ink-400"></i></button>
+          ${S.picker ? picker() : ""}
+        </div>
+        <button class="flex h-9 items-center gap-2 rounded-md border border-ink-200 bg-white px-3 text-sm"><i data-lucide="building-2" class="h-4 w-4 text-ink-400"></i>Bodega Obregon<i data-lucide="chevron-down" class="h-4 w-4 text-ink-400"></i></button>
+        <span class="flex h-9 items-center gap-2 rounded-md border border-green-200 bg-green-50 px-3 text-xs text-green-800" title="FedEx se consulta en segundo plano; la pantalla no se bloquea"><span class="live"></span>FedEx al día · hace 1 min</span>
+        <button class="grid h-9 w-9 place-items-center rounded-md border border-ink-200 bg-white" title="Actualizar ahora"><i data-lucide="refresh-cw" class="h-4 w-4 text-ink-500"></i></button>
+        <div class="relative">
+          <button id="expBtn" class="flex h-9 items-center gap-2 rounded-md bg-ink-900 px-3 text-sm font-medium text-white"><i data-lucide="download" class="h-4 w-4"></i>Exportar<i data-lucide="chevron-down" class="h-4 w-4 opacity-70"></i></button>
+          ${S.exp ? expMenu() : ""}
+        </div>
+      </div>
+    </div>
+  </header>`;
+}
+function picker() {
+  return `<div class="absolute right-0 top-11 z-50 w-96 rounded-lg border border-ink-200 bg-white shadow-xl">
+    <div class="flex items-center gap-2 border-b border-ink-100 px-3 py-2"><i data-lucide="search" class="h-4 w-4 text-ink-400"></i><input class="w-full text-sm outline-none" placeholder="Buscar ${S.tipo}, chofer o placa" /></div>
+    <p class="px-3 pt-2 text-xs font-medium text-ink-400">Hoy y ayer</p>
+    <div class="p-1">${ENT[S.tipo].map((x, i) => `<button data-ent="${i}" class="flex w-full items-start gap-2 rounded-md px-2 py-2 text-left hover:bg-ink-50 ${i === S.ent ? "bg-ink-50" : ""}">
+      <i data-lucide="${i === S.ent ? "check" : "dot"}" class="mt-0.5 h-4 w-4 ${i === S.ent ? "text-primary" : "text-transparent"}"></i>
+      <span class="min-w-0"><span class="block text-sm font-medium">${x.label}</span><span class="block truncate text-xs text-ink-500">${x.sub}</span></span></button>`).join("")}</div>
+    <button class="w-full border-t border-ink-100 px-3 py-2 text-left text-xs text-ink-500 hover:bg-ink-50">Ver anteriores…</button>
+  </div>`;
+}
+function expMenu() {
+  const it = (ic, t, d) => `<button class="flex w-full items-start gap-2.5 rounded-md px-2 py-2 text-left hover:bg-ink-50"><i data-lucide="${ic}" class="mt-0.5 h-4 w-4 text-ink-400"></i><span><span class="block text-sm">${t}</span><span class="block text-xs text-ink-500">${d}</span></span></button>`;
+  return `<div class="absolute right-0 top-11 z-50 w-80 rounded-lg border border-ink-200 bg-white p-1 shadow-xl">
+    ${it("file-spreadsheet", "Excel de esta vista", "Con historial de cada guía, armado en el servidor")}
+    ${it("file-text", "PDF de eficiencia", "Resumen por chofer de esta selección")}
+    <div class="my-1 border-t border-ink-100"></div>
+    ${it("clock", "Pendientes de la sucursal", "Guías sin entregar de todos los días")}
+    ${it("scan-line", `Sin ${CODE} de la sucursal`, "Guías que salieron sin escaneo")}
+    ${it("clipboard-list", `Último inventario sin ${CODE}`, "Del inventario más reciente")}
+    ${it("bar-chart-3", "Eficiencia por chofer (rango)", "Elige chofer y fechas")}
+  </div>`;
+}
+
+function context(e, s) {
+  if (S.tipo === "ruta") {
+    const r = e.route;
+    return `<div class="flex flex-wrap items-center gap-x-6 gap-y-1 text-sm">
+      <span class="flex items-center gap-2"><span class="grid h-8 w-8 place-items-center rounded-full bg-ink-100 text-xs font-semibold text-ink-600">${r.drv.split(" ").map(w => w[0]).join("")}</span><span><span class="block font-semibold">${r.drv}</span><span class="block text-xs text-ink-500">${r.id} · salida a ruta 16 dic</span></span></span>
+      <span class="text-ink-500"><i data-lucide="truck" class="mr-1 h-3.5 w-3.5 align-[-2px]"></i>${r.veh} · <span class="font-medium text-ink-700">${r.plate}</span></span>
+      <span class="text-ink-500"><i data-lucide="clock" class="mr-1 h-3.5 w-3.5 align-[-2px]"></i>Salió ${hm(r.out)} · última entrega 13:31</span>
+      <span class="inline-flex items-center gap-1.5 rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-medium text-sky-700 ring-1 ring-sky-600/20">En ruta</span>
+    </div>`;
+  }
+  const lbl = S.tipo === "consolidado" ? "Consolidado" : "Desembarque";
+  const routes = new Set(e.rows().filter(p => p.r).map(p => p.r.id)).size;
+  return `<div class="flex flex-wrap items-center gap-x-6 gap-y-1 text-sm">
+    <span><span class="block text-xs text-ink-500">${lbl}</span><span class="block font-semibold">${e.label}</span></span>
+    <span class="text-ink-500">${e.sub}</span>
+    <span class="text-ink-500"><i data-lucide="route" class="mr-1 h-3.5 w-3.5 align-[-2px]"></i>Repartido en <span class="font-medium text-ink-700">${routes} rutas</span>, ${s.bod} siguen en bodega</span>
+  </div>`;
+}
+
+function tiles(s) {
+  const pct = s.n ? Math.round(s.ent / s.n * 100) : 0;
+  const dexTop = Object.entries(s.dexBy).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => `${k} ${v}`).join(" · ") || "Sin DEX";
+  const t = (key, title, big, sub, extra = "", accent = "") => `<button data-f="${key}" class="tile ${S.filt === key ? "on" : ""} flex flex-col rounded-xl border border-ink-200 bg-white p-4 text-left">
+      <span class="flex items-center gap-1.5 text-sm text-ink-500">${title}</span>
+      <span class="mt-1 text-2xl font-semibold tracking-tight tnum ${accent}">${big}</span>
+      <span class="mt-0.5 text-xs text-ink-500 tnum">${sub}</span>${extra}</button>`;
+  const bar = `<span class="mt-3 flex h-1.5 overflow-hidden rounded-full bg-ink-100">
+      <span class="bg-green-600" style="width:${s.ent / s.n * 100}%"></span><span class="bg-red-500" style="width:${s.dex / s.n * 100}%"></span><span class="bg-sky-400" style="width:${s.ruta / s.n * 100}%"></span><span class="bg-amber-400" style="width:${s.bod / s.n * 100}%"></span></span>
+      <span class="mt-1.5 flex gap-3 text-[11px] text-ink-500 tnum"><span>${s.ruta} en ruta</span>${s.bod ? `<span>${s.bod} en bodega</span>` : ""}</span>`;
+  return `<div class="grid grid-cols-2 gap-3 xl:grid-cols-5">
+    ${t("ent", `<i data-lucide="check-circle-2" class="h-4 w-4 text-green-600"></i>Entregas`, `${s.ent}<span class="text-base font-normal text-ink-400"> / ${s.n}</span>`, `${pct}% entregado`, bar)}
+    ${t("dex", `<i data-lucide="circle-x" class="h-4 w-4 text-red-600"></i>DEX`, s.dex, `${s.ent + s.dex ? Math.round(s.dex / (s.ent + s.dex) * 100) : 0}% de los intentos`, `<span class="mt-3 text-[11px] text-ink-500">${dexTop}</span>`, s.dex ? "text-red-700" : "")}
+    ${t("porRec", `<i data-lucide="hand-coins" class="h-4 w-4 text-amber-600"></i>Cobros por recoger`, money(s.porRecAmt), `${s.porRec} guías con cobro sin entregar`)}
+    ${t("recog", `<i data-lucide="banknote" class="h-4 w-4 text-green-600"></i>Cobros recogidos`, money(s.recogAmt), `${s.recog} guías · el chofer debe rendir`)}
+    ${t("sin67", `<i data-lucide="scan-line" class="h-4 w-4 text-ink-500"></i>Escaneo ${CODE}`, `${s.con67}<span class="text-base font-normal text-ink-400"> / ${s.salieron}</span>`, s.sin67 ? `<span class="font-medium text-red-700">${s.sin67} salieron sin ${CODE}</span>` : `Todas con ${CODE}`, `<span class="mt-3 flex h-1.5 overflow-hidden rounded-full bg-ink-100"><span class="bg-ink-700" style="width:${s.con67 / Math.max(1, s.salieron) * 100}%"></span></span>`)}
+  </div>`;
+}
+
+function chips(rows) {
+  return Object.entries(FILTERS).map(([k, v]) => {
+    const n = rows.filter(v.f).length;
+    if (k === "bod" && !n) return "";
+    return `<button data-f="${k}" class="flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs ${S.filt === k ? "border-ink-900 bg-ink-900 text-white" : "border-ink-200 bg-white text-ink-600 hover:border-ink-300"}">${v.label}<span class="tnum ${S.filt === k ? "text-white/70" : "text-ink-400"}">${n}</span></button>`;
+  }).join("");
+}
+
+function table(rows) {
+  const showDrv = S.tipo !== "ruta";
+  let list = rows.filter(FILTERS[S.filt].f);
+  if (S.q) list = list.filter(p => p.g.includes(S.q) || p.name.toLowerCase().includes(S.q.toLowerCase()) || p.cp.includes(S.q));
+  list = [...list].sort(S.sort === "prio" ? (a, b) => prioRank(a) - prioRank(b) || b.evt - a.evt : (a, b) => b.evt - a.evt);
+  const st = p => { const x = STATUS[p.st]; return `<span class="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium ring-1 ${x.cls}"><i data-lucide="${x.ic}" class="h-3 w-3"></i>${p.st === "dex" ? p.dx[0] : x.label}</span>${p.st === "dex" ? `<span class="mt-0.5 block text-[11px] text-ink-500">${p.dx[1]}</span>` : ""}`; };
+  const c67 = p => p.st === "en_bodega" ? `<span class="text-ink-300">—</span>` : p.has67 ? `<span class="inline-flex items-center gap-1 text-xs text-ink-600"><i data-lucide="check" class="h-3.5 w-3.5 text-green-600"></i>${hm(p.t67)}</span>` : `<span class="inline-flex items-center gap-1 rounded bg-red-50 px-1.5 py-0.5 text-xs font-medium text-red-700"><i data-lucide="x" class="h-3 w-3"></i>Sin ${CODE}</span>`;
+  const cob = p => !p.pay ? `<span class="text-ink-300">—</span>` : `<span class="block font-medium tnum">${money(p.pay.amount)}</span><span class="text-[11px] ${p.st === "entregado" ? "text-green-700" : "text-amber-700"}">${p.pay.type} · ${p.st === "entregado" ? "recogido" : "por recoger"}</span>`;
+  const body = list.slice(0, 60).map(p => `<tr data-g="${p.g}" class="cursor-pointer border-b border-ink-100 ${S.sel === p.g ? "on" : ""}">
+      <td class="px-4 py-2.5"><span class="block font-medium tnum">${p.g}</span><span class="text-[11px] text-ink-500">${p.prio ? `<span class="font-medium text-primary">Prioritario</span> · ` : ""}${S.tipo === "ruta" ? p.cons : p.des}</span></td>
+      <td class="px-3 py-2.5">${st(p)}</td>
+      <td class="px-3 py-2.5">${c67(p)}</td>
+      <td class="px-3 py-2.5">${cob(p)}</td>
+      <td class="max-w-[240px] px-3 py-2.5"><span class="block truncate">${p.name}</span><span class="block truncate text-[11px] text-ink-500">${p.addr} · CP ${p.cp}</span></td>
+      ${showDrv ? `<td class="px-3 py-2.5">${p.r ? `<span class="block">${p.r.drv}</span><span class="text-[11px] text-ink-500">${p.r.id} · ${p.r.plate}</span>` : `<span class="text-[11px] text-amber-700">${p.days} d en bodega</span>`}</td>` : ""}
+      <td class="px-3 py-2.5 text-xs ${p.late && p.st !== "entregado" ? "font-medium text-red-700" : "text-ink-600"}">${p.due}${p.late && p.st !== "entregado" ? "<span class='block text-[11px] font-normal'>vencida</span>" : ""}</td>
+      <td class="px-3 py-2.5 text-xs text-ink-500 tnum">${hm(p.evt)}</td>
+      <td class="pr-3"><i data-lucide="chevron-right" class="h-4 w-4 text-ink-300"></i></td></tr>`).join("");
+  return `<div class="overflow-hidden rounded-xl border border-ink-200 bg-white">
+    <div class="flex flex-wrap items-center gap-2 border-b border-ink-100 px-4 py-2.5">
+      <div class="flex flex-wrap gap-1.5">${chips(rows)}</div>
+      <div class="ml-auto flex items-center gap-2">
+        <div class="flex h-8 items-center gap-2 rounded-md border border-ink-200 px-2.5"><i data-lucide="search" class="h-3.5 w-3.5 text-ink-400"></i><input id="q" value="${S.q}" class="w-44 text-sm outline-none" placeholder="Guía, destinatario o CP" /></div>
+        <button id="sortBtn" class="flex h-8 items-center gap-1.5 rounded-md border border-ink-200 px-2.5 text-xs text-ink-600" title="Cambiar orden"><i data-lucide="arrow-down-up" class="h-3.5 w-3.5"></i>${S.sort === "prio" ? "Lo que requiere atención primero" : "Último movimiento"}</button>
+      </div>
+    </div>
+    <div class="scroll-soft overflow-x-auto"><table class="w-full text-sm">
+      <thead class="bg-ink-50 text-left text-xs text-ink-500"><tr>
+        <th class="px-4 py-2 font-medium">Guía</th><th class="px-3 py-2 font-medium">Estatus</th><th class="px-3 py-2 font-medium">Escaneo ${CODE}</th><th class="px-3 py-2 font-medium">Cobro</th><th class="px-3 py-2 font-medium">Destinatario</th>${showDrv ? `<th class="px-3 py-2 font-medium">Chofer</th>` : ""}<th class="px-3 py-2 font-medium">Vence</th><th class="px-3 py-2 font-medium">Últ. evento</th><th></th></tr></thead>
+      <tbody>${body || `<tr><td colspan="9" class="px-4 py-10 text-center text-sm text-ink-500">Ninguna guía con este filtro.</td></tr>`}</tbody></table></div>
+    <div class="flex items-center justify-between border-t border-ink-100 px-4 py-2 text-xs text-ink-500"><span class="tnum">${Math.min(60, list.length)} de ${list.length} guías</span><span>Clic en una guía para ver su historial</span></div>
+  </div>`;
+}
+
+function porChofer(rows) {
+  const by = {};
+  rows.forEach(p => { const k = p.r ? p.r.id : "bodega"; (by[k] ||= []).push(p); });
+  const tr = Object.entries(by).sort().map(([k, rs]) => {
+    const s = stats(rs), r = rs[0].r;
+    if (!r) return `<tr class="border-b border-ink-100"><td class="px-4 py-3 text-ink-500" colspan="2"><i data-lucide="warehouse" class="mr-1 h-4 w-4 align-[-3px] text-amber-600"></i>Siguen en bodega</td><td class="px-3 py-3 tnum">${rs.length}</td><td colspan="5" class="px-3 py-3 text-xs text-ink-500">No han salido a ruta</td></tr>`;
+    const pct = Math.round(s.ent / s.n * 100);
+    return `<tr class="border-b border-ink-100">
+      <td class="px-4 py-3"><span class="block font-medium">${r.drv}</span><span class="text-[11px] text-ink-500">${r.id} · ${r.plate}</span></td>
+      <td class="w-56 px-3 py-3"><div class="flex items-center gap-2"><span class="flex h-1.5 flex-1 overflow-hidden rounded-full bg-ink-100"><span class="bg-green-600" style="width:${pct}%"></span><span class="bg-red-500" style="width:${s.dex / s.n * 100}%"></span></span><span class="w-9 text-right text-xs tnum">${pct}%</span></div></td>
+      <td class="px-3 py-3 tnum">${s.n}</td><td class="px-3 py-3 tnum">${s.ent}</td>
+      <td class="px-3 py-3 tnum ${s.dex ? "text-red-700" : "text-ink-400"}">${s.dex}</td>
+      <td class="px-3 py-3 tnum">${s.porRec ? `${money(s.porRecAmt)} <span class="text-[11px] text-ink-500">(${s.porRec})</span>` : "<span class='text-ink-300'>—</span>"}</td>
+      <td class="px-3 py-3 tnum">${s.recog ? `${money(s.recogAmt)} <span class="text-[11px] text-ink-500">(${s.recog})</span>` : "<span class='text-ink-300'>—</span>"}</td>
+      <td class="px-3 py-3 tnum ${s.sin67 ? "font-medium text-red-700" : "text-ink-400"}">${s.sin67 || "0"}</td></tr>`;
+  }).join("");
+  return `<div class="overflow-hidden rounded-xl border border-ink-200 bg-white"><div class="scroll-soft overflow-x-auto"><table class="w-full text-sm">
+    <thead class="bg-ink-50 text-left text-xs text-ink-500"><tr><th class="px-4 py-2 font-medium">Chofer</th><th class="px-3 py-2 font-medium">Avance</th><th class="px-3 py-2 font-medium">Guías</th><th class="px-3 py-2 font-medium">Entregadas</th><th class="px-3 py-2 font-medium">DEX</th><th class="px-3 py-2 font-medium">Cobro por recoger</th><th class="px-3 py-2 font-medium">Cobro recogido</th><th class="px-3 py-2 font-medium">Sin ${CODE}</th></tr></thead>
+    <tbody>${tr}</tbody></table></div></div>`;
+}
+
+function render() {
+  const e = cur(), rows = e.rows(), s = stats(rows);
+  const views = S.tipo === "ruta" ? "" : `<div class="flex rounded-lg bg-ink-100 p-0.5 text-sm">${[["guias", "Guías"], ["chofer", "Por chofer"]].map(([k, l]) => `<button data-v="${k}" class="rounded-md px-3 py-1 ${S.vista === k ? "bg-white font-medium shadow-sm ring-1 ring-ink-200" : "text-ink-500"}">${l}</button>`).join("")}</div>`;
+  document.getElementById("app").innerHTML = header() + `
+  <div class="scroll-soft flex-1 overflow-y-auto bg-ink-50/60">
+    <div class="mx-auto max-w-[1440px] space-y-4 p-4 md:p-6">
+      <div class="flex flex-wrap items-center gap-3 rounded-xl border border-ink-200 bg-white px-4 py-3">${context(e, s)}<div class="ml-auto">${views}</div></div>
+      ${tiles(s)}
+      ${S.tipo !== "ruta" && S.vista === "chofer" ? porChofer(rows) : table(rows)}
+    </div>
+  </div>`;
+  lucide.createIcons();
+  bind();
+}
+
+function drawer(p) {
+  const st = STATUS[p.st];
+  const ev = [
+    [p.st === "entregado" ? "Entregado" : p.st === "dex" ? `${p.dx[0]} · ${p.dx[1]}` : p.st === "en_ruta" ? "En camino a entrega" : "En bodega", hm(p.evt), p.st === "entregado" ? "text-green-700" : p.st === "dex" ? "text-red-700" : "text-ink-700"],
+    ...(p.has67 ? [[`Escaneo ${CODE} · en vehículo para entrega`, hm(p.t67), "text-ink-700"]] : []),
+    ...(p.r ? [[`Salida a ruta ${p.r.id} · ${p.r.drv}`, hm(p.r.out), "text-ink-700"]] : []),
+    [`Validada en desembarque ${p.des}`, "6:58", "text-ink-700"],
+    [`Llegó en consolidado ${p.cons}`, "15 dic 22:10", "text-ink-700"],
+  ];
+  const d = document.getElementById("drawer");
+  d.innerHTML = `<div class="flex items-start gap-3 border-b border-ink-100 p-5">
+      <div class="min-w-0"><p class="text-xs text-ink-500">Guía FedEx</p><p class="text-lg font-semibold tnum">${p.g}</p>
+        <span class="mt-1 inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium ring-1 ${st.cls}"><i data-lucide="${st.ic}" class="h-3 w-3"></i>${p.st === "dex" ? p.dx[0] + " · " + p.dx[1] : st.label}</span></div>
+      <button id="dClose" class="ml-auto grid h-8 w-8 place-items-center rounded-md hover:bg-ink-100"><i data-lucide="x" class="h-4 w-4"></i></button></div>
+    <div class="scroll-soft flex-1 space-y-5 overflow-y-auto p-5 text-sm">
+      <dl class="grid grid-cols-2 gap-x-4 gap-y-3">
+        <div class="col-span-2"><dt class="text-xs text-ink-500">Destinatario</dt><dd class="font-medium">${p.name}</dd><dd class="text-ink-600">${p.addr}, CP ${p.cp}</dd><dd class="text-ink-600">644 1** ** 21</dd></div>
+        <div><dt class="text-xs text-ink-500">Vence</dt><dd class="${p.late && p.st !== "entregado" ? "font-medium text-red-700" : ""}">${p.due}</dd></div>
+        <div><dt class="text-xs text-ink-500">Escaneo ${CODE}</dt><dd>${p.has67 ? "Sí, " + hm(p.t67) : `<span class="font-medium text-red-700">No tiene</span>`}</dd></div>
+        <div><dt class="text-xs text-ink-500">Cobro</dt><dd>${p.pay ? `${money(p.pay.amount)} ${p.pay.type} · ${p.st === "entregado" ? "recogido" : "por recoger"}` : "Sin cobro"}</dd></div>
+        <div><dt class="text-xs text-ink-500">Chofer</dt><dd>${p.r ? `${p.r.drv} · ${p.r.id}` : "—"}</dd></div>
+      </dl>
+      <div><p class="mb-2 text-xs font-medium text-ink-500">Historial</p>
+        <ol class="relative ml-1.5 border-l border-ink-200">${ev.map((x, i) => `<li class="mb-4 ml-4"><span class="absolute -left-[5px] mt-1.5 h-2.5 w-2.5 rounded-full ${i === 0 ? "bg-ink-900" : "bg-ink-300"}"></span><p class="${x[2]} ${i === 0 ? "font-medium" : ""}">${x[0]}</p><p class="text-xs text-ink-500 tnum">${x[1]}</p></li>`).join("")}</ol></div>
+    </div>
+    <div class="flex gap-2 border-t border-ink-100 p-4"><button class="flex h-9 flex-1 items-center justify-center gap-2 rounded-md border border-ink-200 text-sm"><i data-lucide="external-link" class="h-4 w-4"></i>Ver en FedEx</button><button class="flex h-9 flex-1 items-center justify-center gap-2 rounded-md border border-ink-200 text-sm"><i data-lucide="copy" class="h-4 w-4"></i>Copiar guía</button></div>`;
+  d.classList.add("open"); document.getElementById("shade").classList.remove("hidden");
+  lucide.createIcons();
+  document.getElementById("dClose").onclick = closeDrawer;
+}
+function closeDrawer() { S.sel = null; document.getElementById("drawer").classList.remove("open"); document.getElementById("shade").classList.add("hidden"); render(); }
+
+function bind() {
+  document.querySelectorAll("[data-tipo]").forEach(b => b.onclick = () => { S.tipo = b.dataset.tipo; S.ent = 0; S.filt = "todo"; S.vista = "guias"; S.picker = false; render(); });
+  document.getElementById("pickBtn").onclick = ev => { ev.stopPropagation(); S.picker = !S.picker; S.exp = false; render(); };
+  document.getElementById("expBtn").onclick = ev => { ev.stopPropagation(); S.exp = !S.exp; S.picker = false; render(); };
+  document.querySelectorAll("[data-ent]").forEach(b => b.onclick = () => { S.ent = +b.dataset.ent; S.picker = false; S.filt = "todo"; render(); });
+  document.querySelectorAll("[data-f]").forEach(b => b.onclick = () => { S.filt = S.filt === b.dataset.f ? "todo" : b.dataset.f; S.vista = "guias"; render(); });
+  document.querySelectorAll("[data-v]").forEach(b => b.onclick = () => { S.vista = b.dataset.v; render(); });
+  const q = document.getElementById("q"); if (q) q.oninput = () => { S.q = q.value; const pos = q.selectionStart; render(); const n = document.getElementById("q"); n.focus(); n.setSelectionRange(pos, pos); };
+  const sb = document.getElementById("sortBtn"); if (sb) sb.onclick = () => { S.sort = S.sort === "prio" ? "evt" : "prio"; render(); };
+  document.querySelectorAll("tr[data-g]").forEach(tr => tr.onclick = () => { S.sel = tr.dataset.g; const p = cur().rows().find(x => x.g === S.sel); render(); drawer(p); });
+}
+document.addEventListener("click", () => { if (S.picker || S.exp) { S.picker = S.exp = false; render(); } });
+document.getElementById("shade").onclick = closeDrawer;
+document.addEventListener("keydown", e => { if (e.key === "Escape") { closeDrawer(); document.getElementById("opt").classList.add("hidden"); } });
+
+/* ======================= PANEL: QUÉ CAMBIA POR DENTRO ======================= */
+document.getElementById("optBtn").onclick = () => {
+  const o = document.getElementById("opt");
+  o.innerHTML = `<div class="scroll-soft max-h-[85vh] w-[760px] max-w-full overflow-y-auto rounded-2xl bg-white p-7 shadow-2xl">
+    <div class="flex items-start"><div><h2 class="text-xl font-semibold tracking-tight">Qué cambia por dentro</h2><p class="mt-1 text-sm text-ink-500">Mismo contenido de hoy, con menos espera y menos pasos.</p></div><button id="oClose" class="ml-auto grid h-8 w-8 place-items-center rounded-md hover:bg-ink-100"><i data-lucide="x" class="h-4 w-4"></i></button></div>
+    <h3 class="mt-6 text-sm font-semibold">En la pantalla</h3>
+    <ul id="optl" class="mt-2 list-disc space-y-1.5 pl-5 text-sm text-ink-700">
+      <li>El filtro grande del cuerpo se va al encabezado: tipo (consolidado, desembarque, ruta) y un selector con búsqueda que muestra fecha, chofer y número de guías.</li>
+      <li>Cinco indicadores fijos: entregas, DEX (con sus códigos), cobros por recoger, cobros recogidos y escaneo ${CODE}. Cada uno filtra la tabla al darle clic.</li>
+      <li>La tabla trae columnas propias para ${CODE} y cobro (por recoger o recogido) y ordena primero lo que requiere atención.</li>
+      <li>El historial de la guía abre en un panel lateral, sin perder el lugar en la tabla.</li>
+      <li>"Dashboard ejecutivo" pasa a ser la vista "Por chofer" en consolidados y desembarques.</li>
+      <li>Excel, PDF y los tres reportes quedan en un solo menú "Exportar". La búsqueda de eficiencia por chofer y rango se mueve ahí.</li>
+      <li>Avisos con toasts en lugar de alert(). El código 67/44 sale de la configuración de la sucursal.</li>
+    </ul>
+    <h3 class="mt-6 text-sm font-semibold">En el backend</h3>
+    <ul class="mt-2 list-disc space-y-1.5 pl-5 text-sm text-ink-700">
+      <li><b>Abre al instante:</b> se muestra lo guardado y FedEx se consulta en segundo plano. Hoy la pantalla espera la consulta a FedEx antes de refrescar.</li>
+      <li><b>Un solo endpoint por selección</b> que devuelve guías, indicadores y escaneo ${CODE} juntos. Hoy son llamadas separadas para la info, los sin 67 y los cálculos en el navegador.</li>
+      <li><b>Sin consultas en cascada:</b> el código DEX de cada guía se trae en una sola consulta agrupada (hoy es una consulta por guía).</li>
+      <li><b>Lista de rutas ligera:</b> los conteos se calculan en la base de datos, sin cargar todas las guías de 15 días.</li>
+      <li><b>Sin ${CODE} en SQL:</b> se filtra con una consulta en vez de cargar todo el historial y filtrar en memoria.</li>
+      <li><b>Excel armado en el servidor:</b> hoy el navegador pide el historial guía por guía (cientos de llamadas).</li>
+      <li><b>Fechas en hora de Hermosillo</b> para "hoy", "ayer" y los rangos.</li>
+    </ul>
+    <h3 class="mt-6 text-sm font-semibold">Limpieza</h3>
+    <ul class="mt-2 list-disc space-y-1.5 pl-5 text-sm text-ink-700">
+      <li>Se borra la copia vieja de la pantalla (1,232 líneas) y los componentes que ya no se usan.</li>
+      <li>Sin tablas nuevas ni migraciones.</li>
+    </ul></div>`;
+  o.classList.remove("hidden"); o.classList.add("flex"); lucide.createIcons();
+  document.getElementById("oClose").onclick = () => o.classList.add("hidden");
+  o.onclick = e => { if (e.target === o) o.classList.add("hidden"); };
+};
+
+render();
+</script>
+</body>
+</html>
