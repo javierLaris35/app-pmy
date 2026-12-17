@@ -237,17 +237,17 @@ export default function TrackingPage() {
 
   // ─── Encabezado ─────────────────────────────────────────────────────────
   const selector =
-    tipo === "consolidado" ? <ConsolidadoSelect consolidados={consolidateds} value={selectedConsolidado} onValueChange={(v) => handleFilterChange("consolidado", v)} />
-    : tipo === "desembarque" ? <UnloadingSelect desembarques={unloadings} value={selectedDesembarque} onValueChange={(v) => handleFilterChange("desembarque", v)} />
-    : <PackageDispatchSelect rutas={packageDispatchs} value={selectedRuta} onValueChange={(v) => handleFilterChange("ruta", v)} />
+    tipo === "consolidado" ? <ConsolidadoSelect consolidados={consolidateds} value={selectedConsolidado} onValueChange={(v) => handleFilterChange("consolidado", v)} compact />
+    : tipo === "desembarque" ? <UnloadingSelect desembarques={unloadings} value={selectedDesembarque} onValueChange={(v) => handleFilterChange("desembarque", v)} compact />
+    : <PackageDispatchSelect rutas={packageDispatchs} value={selectedRuta} onValueChange={(v) => handleFilterChange("ruta", v)} compact />
 
   const headerActions = (
     <>
-      <div className="inline-flex rounded-lg bg-muted p-0.5" role="tablist" aria-label="Qué monitorear">
+      <div className="inline-flex h-9 items-center rounded-md bg-muted p-0.5" role="tablist" aria-label="Qué monitorear">
         {TIPOS.map((t) => (
           <button
             key={t.key} type="button" role="tab" aria-selected={tipo === t.key} onClick={() => changeTipo(t.key)}
-            className={cn("inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm transition-colors", tipo === t.key ? "bg-background font-semibold shadow-sm" : "text-muted-foreground hover:text-foreground")}
+            className={cn("inline-flex h-8 items-center gap-1.5 rounded px-3 text-sm transition-colors", tipo === t.key ? "bg-background font-semibold shadow-sm" : "text-muted-foreground hover:text-foreground")}
           >
             {t.icon && <t.icon className="h-3.5 w-3.5" />}{t.label}
           </button>
@@ -259,11 +259,11 @@ export default function TrackingPage() {
           <div className="w-52 shrink-0">
             <RepartidorSelector selectedRepartidores={selectedRepartidores} onSelectionChange={setSelectedRepartidores} subsidiaryId={effectiveSubsidiaryId} />
           </div>
-          <div className="inline-flex rounded-md border bg-background p-0.5 text-xs" role="radiogroup" aria-label="Periodo">
+          <div className="inline-flex h-9 items-center rounded-md border bg-background p-0.5 text-xs" role="radiogroup" aria-label="Periodo">
             {PERIODOS.map((p) => (
               <button
                 key={p.key} type="button" role="radio" aria-checked={dateRangeFilter === p.key} onClick={() => setDateRangeFilter(p.key as any)}
-                className={cn("rounded px-2 py-1.5", dateRangeFilter === p.key ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground")}
+                className={cn("h-full rounded px-2", dateRangeFilter === p.key ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground")}
               >{p.label}</button>
             ))}
           </div>

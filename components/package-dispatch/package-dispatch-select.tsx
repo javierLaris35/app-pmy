@@ -31,6 +31,8 @@ interface RutaSelectProps {
   onValueChange?: (value: string) => void
   placeholder?: string
   className?: string
+  /** Un solo renglón de 36 px (h-9), para barras de encabezado. */
+  compact?: boolean
 }
 
 export function PackageDispatchSelect({
@@ -39,6 +41,7 @@ export function PackageDispatchSelect({
   onValueChange,
   placeholder = "Seleccionar ruta...",
   className,
+  compact = false,
 }: RutaSelectProps) {
   const [open, setOpen] = React.useState(false)
   const [searchQuery, setSearchQuery] = React.useState("")
@@ -73,11 +76,13 @@ export function PackageDispatchSelect({
           variant="outline"
           role="combobox"
           aria-expanded={open}
-          className={cn("w-full justify-between h-auto min-h-[44px] px-3 py-2", className)}
+          className={cn("w-full justify-between", compact ? "h-9 px-3 py-0" : "h-auto min-h-[44px] px-3 py-2", className)}
         >
           <div className="flex items-center gap-3 flex-1 min-w-0">
             <Truck className="h-4 w-4 shrink-0 text-muted-foreground" />
-            {selectedRuta ? (
+            {selectedRuta && compact ? (
+              <span className="flex min-w-0 flex-1 items-center gap-2 text-left"><span className="truncate font-medium">{selectedRuta.trackingNumber}</span><span className="truncate text-xs text-muted-foreground">{selectedRuta.driver}{selectedRuta.vehicle?.plateNumber ? ` · ${selectedRuta.vehicle.plateNumber}` : ""}</span></span>
+            ) : selectedRuta ? (
               <div className="flex items-center gap-2 min-w-0 flex-1">
                 <span className="font-medium truncate">
                   {selectedRuta.trackingNumber}

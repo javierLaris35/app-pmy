@@ -25,6 +25,8 @@ interface ConsolidadoSelectProps {
   onValueChange?: (value: string) => void
   placeholder?: string
   className?: string
+  /** Un solo renglón de 36 px (h-9), para barras de encabezado. */
+  compact?: boolean
 }
 
 export function ConsolidadoSelect({
@@ -33,6 +35,7 @@ export function ConsolidadoSelect({
   onValueChange,
   placeholder = "Seleccionar consolidado...",
   className,
+  compact = false,
 }: ConsolidadoSelectProps) {
   const [open, setOpen] = React.useState(false)
   const [searchQuery, setSearchQuery] = React.useState("")
@@ -52,11 +55,13 @@ export function ConsolidadoSelect({
           variant="outline"
           role="combobox"
           aria-expanded={open}
-          className={cn("w-full justify-between h-auto min-h-[44px] px-3 py-2", className)}
+          className={cn("w-full justify-between", compact ? "h-9 px-3 py-0" : "h-auto min-h-[44px] px-3 py-2", className)}
         >
           <div className="flex items-center gap-3 flex-1 min-w-0">
             <IconTruckLoading className="h-4 w-4 shrink-0 text-muted-foreground" />
-            {selectedConsolidado ? (
+            {selectedConsolidado && compact ? (
+              <span className="flex min-w-0 flex-1 items-center gap-2 text-left"><span className="truncate font-medium">{selectedConsolidado.consNumber || "Sin Cons Number"}</span><span className="truncate text-xs text-muted-foreground">{selectedConsolidado.type.toUpperCase()} · {formatShortDate(selectedConsolidado.date)} · {selectedConsolidado.numberOfPackages} paq.</span></span>
+            ) : selectedConsolidado ? (
               <div className="flex flex-col min-w-0 flex-1 text-left">
                 {/* Header */}
                 <div className="flex items-center justify-between gap-2">

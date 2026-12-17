@@ -27,6 +27,8 @@ interface DesembarqueSelectProps {
   onValueChange?: (value: string) => void
   placeholder?: string
   className?: string
+  /** Un solo renglón de 36 px (h-9), para barras de encabezado. */
+  compact?: boolean
 }
 
 export function UnloadingSelect({
@@ -35,6 +37,7 @@ export function UnloadingSelect({
   onValueChange,
   placeholder = "Seleccionar desembarque...",
   className,
+  compact = false,
 }: DesembarqueSelectProps) {
   const [open, setOpen] = React.useState(false)
   const [searchQuery, setSearchQuery] = React.useState("")
@@ -54,11 +57,13 @@ export function UnloadingSelect({
           variant="outline"
           role="combobox"
           aria-expanded={open}
-          className={cn("w-full justify-between h-auto min-h-[44px] px-3 py-2", className)}
+          className={cn("w-full justify-between", compact ? "h-9 px-3 py-0" : "h-auto min-h-[44px] px-3 py-2", className)}
         >
           <div className="flex items-center gap-3 flex-1 min-w-0">
             <PackageCheckIcon className="h-4 w-4 shrink-0 text-muted-foreground" />
-            {selectedDesembarque ? (
+            {selectedDesembarque && compact ? (
+              <span className="flex min-w-0 flex-1 items-center gap-2 text-left"><span className="truncate font-medium">{selectedDesembarque.trackingNumber}</span><span className="truncate text-xs text-muted-foreground">{formatDateToShortDate(selectedDesembarque.date)} · {selectedDesembarque.numberOfPackages} paq.</span></span>
+            ) : selectedDesembarque ? (
               <div className="flex flex-col min-w-0 flex-1 text-left">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-medium truncate">
