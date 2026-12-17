@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Mockup · Monitoreo v3 — PMY App</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+<script>
+  tailwind.config = { theme: { extend: {
+    fontFamily: { sans: ["Inter", "ui-sans-serif", "system-ui"] },
+    colors: {
+      border: "hsl(0 0% 89.8%)", foreground: "hsl(20 14.3% 4.1%)",
+      primary: { DEFAULT: "hsl(0 72% 51%)", foreground: "hsl(60 9.1% 97.8%)" },
+      muted: { DEFAULT: "hsl(0 0% 96.1%)", foreground: "hsl(0 0% 45.1%)" },
+      sidebar: { DEFAULT: "hsl(30 70% 96%)", foreground: "hsl(26 53% 27%)", primary: "hsl(0 68% 51%)", accent: "hsl(45 100% 56%)", border: "hsl(26 33% 85%)" },
+      ink: { 50: "#f6f7f9", 100: "#eceef2", 200: "#d5d9e0", 300: "#aeb5c2", 400: "#7d8696", 500: "#5b6474", 600: "#434b59", 700: "#323844", 800: "#22262f", 900: "#15181e" },
+    },
+  } } };
+</script>
+<style>
+  body { font-family: Inter, ui-sans-serif, system-ui; font-feature-settings: "cv11", "ss01"; }
+  .tnum { font-variant-numeric: tabular-nums; }
+  .scroll-soft::-webkit-scrollbar { width: 6px; height: 6px; } .scroll-soft::-webkit-scrollbar-thumb { background: #d5d9e0; border-radius: 9999px; }
+  i[data-lucide] { display: inline-flex; }
+  :focus-visible { outline: 2px solid hsl(0 72% 51%); outline-offset: 2px; }
+  .live { width: 7px; height: 7px; border-radius: 9999px; background: #16a34a; box-shadow: 0 0 0 0 rgba(22,163,74,.5); animation: pl 2s infinite; }
+  @keyframes pl { 70% { box-shadow: 0 0 0 7px rgba(22,163,74,0); } 100% { box-shadow: 0 0 0 0 rgba(22,163,74,0); } }
+  @media (prefers-reduced-motion: reduce) { .live { animation: none; } .drawer, .sheet { transition: none; } }
+  .tile { transition: border-color .15s, box-shadow .15s; }
+  .tile:hover { border-color: #aeb5c2; }
+  .tile.on { border-color: hsl(0 72% 51%); box-shadow: 0 0 0 1px hsl(0 72% 51%); }
+  tbody tr:hover { background: #f6f7f9; }
+  tbody tr.on { background: #fff7ed; }
+  button, header span, th { white-space: nowrap; }
+  .drawer, .sheet { transform: translateX(100%); transition: transform .2s ease; }
+  .drawer.open, .sheet.open { transform: none; }
+  #opt li::marker { color: #aeb5c2; }
+</style>
+</head>
+<body class="bg-white text-foreground antialiased">
+
+<div class="fixed bottom-3 left-1/2 z-[2000] flex -translate-x-1/2 items-center gap-1 rounded-full border bg-white/95 p-1 text-xs shadow-lg backdrop-blur">
+  <span class="px-2 font-semibold text-ink-500">Maqueta v3</span>
+  <button id="optBtn" class="flex items-center gap-1 rounded-full bg-ink-900 px-3 py-1 font-semibold text-white"><i data-lucide="list-checks" class="h-3.5 w-3.5"></i>Qué se conserva y qué cambia</button>
+  <span class="px-2 text-[11px] text-ink-400">Datos ficticios · 16 dic, 13:40</span>
+</div>
+
+<div class="flex h-screen overflow-hidden">
+  <aside class="hidden h-screen w-60 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground lg:flex">
+    <div class="flex h-16 items-center gap-2.5 px-3 pt-2">
+      <div class="flex size-12 items-center justify-center overflow-hidden rounded-lg bg-sidebar-primary/10"><img src="/logo-app.png" alt="PMY App" class="size-full object-contain" /></div>
+      <div class="grid leading-tight"><span class="text-sm font-semibold">PMY App</span><span class="text-xs text-muted-foreground">v2.10.0</span></div>
+    </div>
+    <nav class="scroll-soft mt-3 flex-1 space-y-4 overflow-y-auto px-2 text-sm">
+      <div><p class="px-2 pb-1 text-xs font-medium text-sidebar-foreground/70">Operaciones</p>
+        <a class="flex items-center gap-2 rounded-md px-2 py-1.5"><i data-lucide="layers-3" class="h-4 w-4"></i>Cargas</a>
+        <a class="flex items-center gap-2 rounded-md px-2 py-1.5"><i data-lucide="package-open" class="h-4 w-4"></i>Desembarques</a>
+        <a class="flex items-center gap-2 rounded-md px-2 py-1.5"><i data-lucide="undo-2" class="h-4 w-4"></i>Devoluciones</a>
+        <a class="flex items-center gap-2 rounded-md bg-sidebar-accent/40 px-2 py-1.5 font-medium"><i data-lucide="activity" class="h-4 w-4"></i>Monitoreo</a>
+        <a class="flex items-center gap-2 rounded-md px-2 py-1.5"><i data-lucide="truck" class="h-4 w-4"></i>Salidas a rutas</a></div>
+    </nav>
+    <div class="flex items-center gap-2 border-t border-sidebar-border p-3">
+      <div class="grid h-8 w-8 place-items-center rounded-full bg-sidebar-primary text-xs font-semibold text-white">JL</div>
+      <div class="grid text-xs leading-tight"><span class="font-medium">Javier Laris</span><span class="text-muted-foreground">superadmin</span></div>
+    </div>
+  </aside>
+  <main id="app" class="relative flex min-w-0 flex-1 flex-col"></main>
+</div>
+
+<div id="shade" class="fixed inset-0 z-[1500] hidden bg-ink-900/20"></div>
+<aside id="drawer" class="drawer fixed right-0 top-0 z-[1700] flex h-screen w-[440px] max-w-full flex-col border-l border-ink-200 bg-white shadow-2xl"></aside>
+<aside id="sheet" class="sheet fixed right-0 top-0 z-[1600] flex h-screen w-[920px] max-w-full flex-col border-l border-ink-200 bg-white shadow-2xl"></aside>
+<div id="opt" class="fixed inset-0 z-[1900] hidden items-center justify-center bg-ink-900/30 p-6"></div>
+
+<script>
+/* ======================= DATOS FICTICIOS ======================= */
+let seed = 7; const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+const pick = a => a[Math.floor(rnd() * a.length)];
+const money = n => "$" + n.toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const hm = h => `${Math.floor(h)}:${String(Math.round((h % 1) * 60)).padStart(2, "0")}`;
+const NOW = 13 + 40 / 60;
+
+const ROUTES = [
+  { id: "356168179145", short: "R-01", drv: "Jesús Ramírez", veh: "Nissan NP300", plate: "VN-4821", out: 8.2, n: 58 },
+  { id: "356168179146", short: "R-02", drv: "Ana Leyva", veh: "Hiace", plate: "VT-1190", out: 8.05, n: 52 },
+  { id: "356168179147", short: "R-03", drv: "Luis Valenzuela", veh: "Nissan NP300", plate: "VN-7733", out: 8.4, n: 64 },
+  { id: "356168179148", short: "R-04", drv: "Carlos Soto", veh: "Ram ProMaster", plate: "VR-0057", out: 8.3, n: 47 },
+  { id: "356168179149", short: "R-05", drv: "Martín Castro", veh: "Hiace", plate: "VT-6612", out: 8.7, n: 38 },
+];
+const NAMES = ["Ferretería El Mayo", "Abarrotes Lupita", "María García R.", "Farmacia San José", "Jorge López P.", "Refaccionaria Yaqui", "Carmen Hernández V.", "Taller Delgado", "Papelería Luna", "Alberto Ruiz M.", "Clínica Valle", "Tienda La Palma", "Elena Verdugo S.", "Agro Insumos Cajeme", "Luis Montaño T.", "Consultorio Bórquez"];
+const STREETS = ["Calle 200", "Av. Miguel Alemán", "Blvd. Rodolfo Elías Calles", "Calle Sufragio Efectivo", "Av. Tabasco", "Calle Guerrero", "Blvd. Ramírez", "Calle Jalisco"];
+const CPS = ["85000", "85010", "85065", "85130", "85150", "85210", "85260", "85203"];
+const CITIES = ["Cd. Obregón", "Cd. Obregón", "Cd. Obregón", "Navojoa", "Esperanza", "Pueblo Yaqui"];
+const DEX = [["08", "Cliente no disponible"], ["03", "Dirección incorrecta"], ["07", "Rechazado"], ["17", "Cambio de fecha solicitado"], ["05", "Restricción de seguridad"]];
+const guia = () => String(Math.floor(3e11 + rnd() * 6.9e11));
+
+function build(route, n, cons) {
+  const rows = [];
+  for (let i = 0; i < n; i++) {
+    const x = rnd();
+    let st = x < .55 ? "entregado" : x < .64 ? "dex" : x < .96 ? "en_ruta" : x < .985 ? "en_bodega" : "otro";
+    if (route.short === "R-05" && st === "entregado" && rnd() < .45) st = "en_ruta";
+    const dx = st === "dex" ? pick(DEX) : null;
+    const has67 = st === "entregado" || st === "dex" ? rnd() > .03 : rnd() > .2;
+    const pay = rnd() < .16 ? { type: rnd() < .8 ? "COD" : "FTC", amount: Math.round((350 + rnd() * 3200) / 10) * 10 } : null;
+    const evt = st === "entregado" ? 9 + rnd() * (NOW - 9) : st === "dex" ? 9.5 + rnd() * (NOW - 9.5) : route.out + rnd() * .6;
+    const d = rnd(); const due = d < .06 ? "late" : d < .3 ? "today" : "later";
+    rows.push({
+      g: guia(), st, dx, has67, t67: has67 ? route.out - .3 + rnd() * .35 : null, pay,
+      name: pick(NAMES), addr: `${pick(STREETS)} ${Math.floor(100 + rnd() * 2400)}`, cp: pick(CPS), city: pick(CITIES),
+      tel: `+52 (644) ${Math.floor(100 + rnd() * 899)}-${Math.floor(1000 + rnd() * 8999)}`,
+      due, dueTxt: due === "late" ? "15 dic 18:00" : due === "today" ? "Hoy 18:00" : pick(["17 dic 18:00", "18 dic 21:00", "19 dic 18:00"]),
+      evt, r: route, cons: cons || "305835196532", des: "674508792882",
+      f2: rnd() < .07, carrier: rnd() < .9 ? "FedEx" : "DHL", prio: rnd() < .12, days: 1 + Math.floor(rnd() * 5),
+    });
+  }
+  return rows;
+}
+const BY_ROUTE = Object.fromEntries(ROUTES.map(r => [r.id, build(r, r.n)]));
+const ALL = Object.values(BY_ROUTE).flat();
+const BODEGA = build({ id: "—", short: "—", drv: "", veh: "", plate: "", out: 7 }, 11).map(p => ({ ...p, st: "en_bodega", dx: null, has67: false, t67: null, r: null }));
+
+const ENT = {
+  ruta: ROUTES.map(r => ({ id: r.id, label: `${r.drv} · ${r.id}`, sub: `${r.veh} ${r.plate} · salió ${hm(r.out)} · ${r.n} guías`, rows: () => BY_ROUTE[r.id], route: r })),
+  consolidado: [
+    { id: "305835196532", label: "305835196532", sub: "Ordinario · 15 dic 22:10 · 259 guías", rows: () => [...ALL.slice(0, 248), ...BODEGA] },
+    { id: "305835088450", label: "305835088450", sub: "Aéreo · 15 dic 06:40 · 112 guías", rows: () => ALL.slice(150, 262) },
+  ],
+  desembarque: [
+    { id: "674508792882", label: "674508792882", sub: "16 dic 06:55 · 259 guías", rows: () => [...ALL.slice(0, 248), ...BODEGA] },
+    { id: "702173117094", label: "702173117094", sub: "15 dic 07:10 · 205 guías", rows: () => ALL.slice(40, 245) },
+  ],
+  historial: [
+    { id: "h", label: "Todos los choferes · Esta semana", sub: "15 – 21 dic · 259 guías", rows: () => ALL },
+  ],
+};
+
+/* ======================= ESTADO ======================= */
+const S = { tipo: "ruta", ent: 0, filt: "todo", q: "", vista: "guias", sel: null, picker: false, exp: false, cols: false, sort: "prio", page: 1, panel: null, pq: "", per: "semana", drv: "Todos" };
+const CODE = "67";
+
+/* ======================= CÁLCULOS ======================= */
+const isPay = p => !!p.pay;
+const sum = a => a.reduce((s, p) => s + p.pay.amount, 0);
+function stats(rows) {
+  const ent = rows.filter(p => p.st === "entregado"), dex = rows.filter(p => p.st === "dex");
+  const ruta = rows.filter(p => p.st === "en_ruta"), bod = rows.filter(p => p.st === "en_bodega"), otro = rows.filter(p => p.st === "otro");
+  const conCobro = rows.filter(isPay);
+  const recog = conCobro.filter(p => p.st === "entregado"), porRec = conCobro.filter(p => p.st !== "entregado");
+  const sin67 = rows.filter(p => !p.has67 && p.st !== "en_bodega" && p.st !== "entregado");
+  const hoy = rows.filter(p => (p.due === "today" || p.due === "late") && p.st !== "entregado");
+  const dexBy = {}; dex.forEach(p => dexBy[p.dx[0]] = (dexBy[p.dx[0]] || 0) + 1);
+  const efi = rows.length ? ent.length / rows.length * 100 : 0;
+  return { n: rows.length, ent: ent.length, dex: dex.length, ruta: ruta.length, bod: bod.length, otro: otro.length,
+    cob: conCobro.length, cobAmt: sum(conCobro), recog: recog.length, recogAmt: sum(recog), porRec: porRec.length, porRecAmt: sum(porRec),
+    sin67: sin67.length, salieron: rows.length - bod.length, con67: rows.filter(p => p.has67).length, dexBy, hoy: hoy.length, late: hoy.filter(p => p.due === "late").length, efi };
+}
+const efLabel = e => e >= 90 ? ["Excelente", "bg-green-50 text-green-700 ring-green-600/20", "text-green-700"] : e >= 70 ? ["Bueno", "bg-sky-50 text-sky-700 ring-sky-600/20", "text-sky-700"] : e >= 50 ? ["Regular", "bg-amber-50 text-amber-800 ring-amber-600/20", "text-amber-700"] : ["Bajo", "bg-red-50 text-red-700 ring-red-600/20", "text-red-700"];
+
+const FILTERS = {
+  todo: { label: "Todas", f: () => true },
+  pend: { label: "Pendientes", f: p => p.st === "en_ruta" || p.st === "en_bodega" },
+  ent: { label: "Entregadas", f: p => p.st === "entregado" },
+  dex: { label: "DEX", f: p => p.st === "dex" },
+  hoy: { label: "Vencen hoy", f: p => (p.due === "today" || p.due === "late") && p.st !== "entregado" },
+  porRec: { label: "Cobro por recoger", f: p => p.pay && p.st !== "entregado" },
+  recog: { label: "A liquidar", f: p => p.pay && p.st === "entregado" },
+  sin67: { label: `Sin ${CODE}`, f: p => !p.has67 && p.st !== "en_bodega" && p.st !== "entregado" },
+  f2: { label: "Carga / F2", f: p => p.f2 },
+  bod: { label: "En bodega", f: p => p.st === "en_bodega" },
+  otro: { label: "Otros", f: p => p.st === "otro" },
+};
+const STATUS = {
+  entregado: { label: "Entregado", cls: "bg-green-50 text-green-700 ring-green-600/20", ic: "check-circle-2" },
+  en_ruta: { label: "En ruta", cls: "bg-sky-50 text-sky-700 ring-sky-600/20", ic: "truck" },
+  en_bodega: { label: "En bodega", cls: "bg-amber-50 text-amber-800 ring-amber-600/20", ic: "warehouse" },
+  dex: { label: "DEX", cls: "bg-red-50 text-red-700 ring-red-600/20", ic: "circle-x" },
+  otro: { label: "Devuelto a FedEx", cls: "bg-ink-100 text-ink-600 ring-ink-300", ic: "undo-2" },
+};
+const prioRank = p => p.st === "dex" ? 0 : (p.due === "late" && p.st !== "entregado") ? 1 : (p.pay && p.st !== "entregado") ? 2 : (!p.has67 && p.st === "en_ruta") ? 3 : p.due === "today" && p.st !== "entregado" ? 4 : p.st === "en_ruta" ? 5 : p.st === "en_bodega" ? 6 : 7;
+
+/* ======================= PIEZAS ======================= */
+const cur = () => ENT[S.tipo][S.ent] || ENT[S.tipo][0];
+const badge = p => { const x = STATUS[p.st]; return `<span class="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium ring-1 ${x.cls}"><i data-lucide="${x.ic}" class="h-3 w-3"></i>${p.st === "dex" ? "DEX " + p.dx[0] : x.label}</span>${p.st === "dex" ? `<span class="mt-0.5 block text-[11px] text-ink-500">${p.dx[1]}</span>` : ""}`; };
+const dueCell = p => { const bad = p.st !== "entregado" && p.due !== "later"; return `<span class="text-xs ${bad ? "font-medium " + (p.due === "late" ? "text-red-700" : "text-orange-700") : "text-ink-600"}">${p.dueTxt}</span>${bad ? `<span class="block text-[11px] ${p.due === "late" ? "text-red-600" : "text-orange-600"}">${p.due === "late" ? "Vencida" : "Vence hoy"}</span>` : ""}`; };
+const payCell = p => !p.pay ? `<span class="text-ink-300">—</span>` : `<span class="block font-medium tnum">${money(p.pay.amount)}</span><span class="text-[11px] ${p.st === "entregado" ? "text-green-700" : "text-amber-700"}">${p.pay.type} · ${p.st === "entregado" ? "recogido" : "por recoger"}</span>`;
+const c67Cell = p => p.st === "en_bodega" ? `<span class="text-ink-300">—</span>` : p.has67 ? `<span class="inline-flex items-center gap-1 text-xs text-ink-600"><i data-lucide="check" class="h-3.5 w-3.5 text-green-600"></i>${hm(p.t67)}</span>` : p.st === "entregado" ? `<span class="text-xs text-ink-400">No aplica</span>` : `<span class="inline-flex items-center gap-1 rounded bg-red-50 px-1.5 py-0.5 text-xs font-medium text-red-700"><i data-lucide="x" class="h-3 w-3"></i>Sin ${CODE}</span>`;
+const whereCell = p => p.r ? `<span class="flex items-center gap-1"><i data-lucide="truck" class="h-3.5 w-3.5 text-ink-400"></i>${p.r.drv}</span><span class="block text-[11px] text-ink-500">${p.r.veh} · ${p.r.plate}</span>` : `<span class="flex items-center gap-1 text-amber-700"><i data-lucide="warehouse" class="h-3.5 w-3.5"></i>En bodega</span><span class="block text-[11px] text-ink-500">${p.days} d en bodega</span>`;
+const origin = p => S.tipo === "consolidado" ? `Desemb. ${p.des}` : `Cons. ${p.cons}`;
+
+function header() {
+  const e = cur();
+  const seg = [["consolidado", "Consolidado"], ["desembarque", "Desembarque"], ["ruta", "Ruta"], ["historial", "Historial"]].map(([t, l]) => `<button data-tipo="${t}" class="flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm ${S.tipo === t ? "bg-white font-semibold shadow-sm ring-1 ring-ink-200" : "text-ink-500 hover:text-ink-800"}">${t === "historial" ? `<i data-lucide="history" class="h-3.5 w-3.5"></i>` : ""}${l}</button>`).join("");
+  const sel = S.tipo === "historial"
+    ? `<button class="flex h-9 w-52 items-center gap-2 rounded-md border border-ink-200 bg-white px-3 text-left text-sm"><i data-lucide="user" class="h-4 w-4 text-ink-400"></i><span class="truncate">Todos los choferes</span><i data-lucide="chevrons-up-down" class="ml-auto h-4 w-4 text-ink-400"></i></button>
+       <div class="flex rounded-md border border-ink-200 bg-white p-0.5 text-xs">${[["hoy", "Hoy"], ["semana", "Esta semana"], ["mes", "Este mes"], ["custom", "Fechas…"]].map(([k, l]) => `<button data-per="${k}" class="rounded px-2 py-1 ${S.per === k ? "bg-ink-900 text-white" : "text-ink-600"}">${l}</button>`).join("")}</div>`
+    : `<div class="relative">
+          <button id="pickBtn" class="flex h-9 w-72 items-center gap-2 rounded-md border border-ink-200 bg-white px-3 text-left text-sm hover:border-ink-300">
+            <i data-lucide="${S.tipo === "ruta" ? "truck" : S.tipo === "consolidado" ? "layers-3" : "package-open"}" class="h-4 w-4 shrink-0 text-ink-400"></i>
+            <span class="truncate font-medium">${e.label}</span><i data-lucide="chevrons-up-down" class="ml-auto h-4 w-4 text-ink-400"></i></button>
+          ${S.picker ? picker() : ""}
+        </div>`;
+  return `<header class="z-[1000] shrink-0 border-b border-ink-100 bg-white/90 backdrop-blur">
+    <div class="flex flex-wrap items-center gap-3 px-4 py-2.5 md:px-6">
+      <span class="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-primary to-primary/80 text-primary-foreground shadow-sm ring-1 ring-primary/20"><i data-lucide="activity" class="h-5 w-5"></i></span>
+      <div class="min-w-0"><h1 class="text-lg font-semibold tracking-tight">Monitoreo</h1><p class="text-sm text-ink-500">Entregas, DEX, cobros y escaneo ${CODE} por consolidado, desembarque o ruta</p></div>
+      <div class="ml-auto flex flex-wrap items-center gap-2">
+        <div class="flex rounded-lg bg-ink-100 p-0.5">${seg}</div>
+        ${sel}
+        <button class="flex h-9 items-center gap-2 rounded-md border border-ink-200 bg-white px-3 text-sm"><i data-lucide="building-2" class="h-4 w-4 text-ink-400"></i>Cabo San Lucas<i data-lucide="chevron-down" class="h-4 w-4 text-ink-400"></i></button>
+        <span class="flex h-9 items-center gap-2 rounded-md border border-green-200 bg-green-50 px-3 text-xs text-green-800" title="FedEx se consulta en segundo plano"><span class="live"></span>FedEx al día · 13:39</span>
+        <button class="grid h-9 w-9 place-items-center rounded-md border border-ink-200 bg-white" title="Actualizar ahora"><i data-lucide="refresh-cw" class="h-4 w-4 text-ink-500"></i></button>
+        <div class="relative">
+          <button id="expBtn" class="flex h-9 items-center gap-2 rounded-md bg-ink-900 px-3 text-sm font-medium text-white"><i data-lucide="download" class="h-4 w-4"></i>Exportar<i data-lucide="chevron-down" class="h-4 w-4 opacity-70"></i></button>
+          ${S.exp ? expMenu() : ""}
+        </div>
+      </div>
+    </div>
+  </header>`;
+}
+function picker() {
+  return `<div class="absolute right-0 top-11 z-50 w-96 rounded-lg border border-ink-200 bg-white shadow-xl">
+    <div class="flex items-center gap-2 border-b border-ink-100 px-3 py-2"><i data-lucide="search" class="h-4 w-4 text-ink-400"></i><input class="w-full text-sm outline-none" placeholder="Buscar ${S.tipo}, chofer o placa" /></div>
+    <p class="px-3 pt-2 text-xs font-medium text-ink-400">Últimos 15 días</p>
+    <div class="p-1">${ENT[S.tipo].map((x, i) => `<button data-ent="${i}" class="flex w-full items-start gap-2 rounded-md px-2 py-2 text-left hover:bg-ink-50 ${i === S.ent ? "bg-ink-50" : ""}">
+      <i data-lucide="${i === S.ent ? "check" : "dot"}" class="mt-0.5 h-4 w-4 ${i === S.ent ? "text-primary" : "text-transparent"}"></i>
+      <span class="min-w-0"><span class="block text-sm font-medium">${x.label}</span><span class="block truncate text-xs text-ink-500">${x.sub}</span></span></button>`).join("")}</div>
+  </div>`;
+}
+function expMenu() {
+  const it = (ic, t, d) => `<button class="flex w-full items-start gap-2.5 rounded-md px-2 py-2 text-left hover:bg-ink-50"><i data-lucide="${ic}" class="mt-0.5 h-4 w-4 text-ink-400"></i><span><span class="block text-sm">${t}</span><span class="block text-xs text-ink-500">${d}</span></span></button>`;
+  return `<div class="absolute right-0 top-11 z-50 w-80 rounded-lg border border-ink-200 bg-white p-1 shadow-xl">
+    <p class="px-2 pb-1 pt-1.5 text-xs font-medium text-ink-400">Esta selección</p>
+    ${it("file-spreadsheet", "Excel de paquetes", "Todas las guías con DEX y último evento")}
+    ${it("file-text", "PDF de eficiencia por chofer", "Resumen por chofer")}
+    ${it("image", "PDF del resumen visual", "La vista \"Por chofer\" con sus gráficas")}
+    <p class="px-2 pb-1 pt-2 text-xs font-medium text-ink-400">Toda la sucursal</p>
+    ${it("clock", "Pendientes", "Guías sin entregar de todos los días")}
+    ${it("scan-line", `Paquetes sin código ${CODE}`, "Guías que salieron sin escaneo")}
+    ${it("clipboard-list", `Último inventario sin ${CODE}`, "Del inventario más reciente")}
+    ${it("bar-chart-3", "Excel de eficiencia (historial)", "Chofer y periodo del modo Historial")}
+  </div>`;
+}
+
+function context(e, s) {
+  const tot = `<span class="ml-auto text-right"><span class="block text-xs text-ink-500">Paquetes</span><span class="block text-2xl font-semibold tnum leading-none">${s.n}</span></span>`;
+  if (S.tipo === "ruta") {
+    const r = e.route;
+    return `<span class="flex items-center gap-2"><span class="grid h-9 w-9 place-items-center rounded-full bg-ink-100 text-xs font-semibold text-ink-600">${r.drv.split(" ").map(w => w[0]).join("")}</span><span><span class="block font-semibold">${r.drv}</span><span class="block text-xs text-ink-500">Salida a ruta ${r.id}</span></span></span>
+      <span class="text-sm text-ink-500"><i data-lucide="truck" class="mr-1 h-3.5 w-3.5 align-[-2px]"></i>${r.veh} · <span class="font-medium text-ink-700">${r.plate}</span></span>
+      <span class="text-sm text-ink-500"><i data-lucide="clock" class="mr-1 h-3.5 w-3.5 align-[-2px]"></i>Salió 16 dic ${hm(r.out)}</span>
+      <span class="inline-flex items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-medium text-sky-700 ring-1 ring-sky-600/20">En progreso</span>${tot}`;
+  }
+  if (S.tipo === "historial") {
+    return `<span><span class="block text-xs text-ink-500">Historial</span><span class="block font-semibold">Todos los choferes</span></span>
+      <span class="text-sm text-ink-500"><i data-lucide="calendar" class="mr-1 h-3.5 w-3.5 align-[-2px]"></i>15 – 21 dic 2026 (hora de Hermosillo)</span>
+      <span class="text-sm text-ink-500"><i data-lucide="route" class="mr-1 h-3.5 w-3.5 align-[-2px]"></i>5 salidas a ruta</span>${tot}`;
+  }
+  const lbl = S.tipo === "consolidado" ? "Consolidado" : "Desembarque";
+  const routes = new Set(e.rows().filter(p => p.r).map(p => p.r.id)).size;
+  return `<span><span class="block text-xs text-ink-500">${lbl}</span><span class="block font-semibold tnum">${e.label}</span></span>
+    <span class="text-sm text-ink-500">${e.sub.split(" · ").slice(0, 2).join(" · ")}${S.tipo === "consolidado" ? " · FedEx" : ""}</span>
+    <span class="text-sm text-ink-500"><i data-lucide="route" class="mr-1 h-3.5 w-3.5 align-[-2px]"></i>Repartido en <span class="font-medium text-ink-700">${routes} rutas</span>, ${s.bod} siguen en bodega</span>${tot}`;
+}
+
+function statusBar(s) {
+  const seg = [["Entregados", s.ent, "bg-green-600"], ["DEX", s.dex, "bg-red-500"], ["En ruta", s.ruta, "bg-sky-400"], ["En bodega", s.bod, "bg-amber-400"], ["Otros", s.otro, "bg-ink-300"]];
+  return `<div class="flex h-2 overflow-hidden rounded-full bg-ink-100">${seg.map(([, v, c]) => `<span class="${c}" style="width:${v / s.n * 100}%"></span>`).join("")}</div>
+    <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-500">${seg.map(([l, v, c]) => `<span class="flex items-center gap-1.5"><span class="h-2 w-2 rounded-full ${c}"></span>${l} <span class="font-semibold text-ink-700 tnum">${v}</span> <span class="tnum">(${Math.round(v / s.n * 100)}%)</span></span>`).join("")}</div>`;
+}
+
+function tiles(s) {
+  const [efT, efC, efTxt] = efLabel(s.efi);
+  const dexTop = Object.entries(s.dexBy).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => `DEX ${k} · ${v}`).join("  ") || "Sin DEX";
+  const ver = (k, txt = "Ver") => `<span data-panel="${k}" role="button" tabindex="0" class="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium text-ink-600 hover:bg-ink-100 hover:text-ink-900">${txt}<i data-lucide="panel-right-open" class="h-3.5 w-3.5"></i></span>`;
+  const t = (key, title, big, sub, extra = "", accent = "", panel = "") => `<div data-f="${key}" role="button" tabindex="0" class="tile ${S.filt === key ? "on" : ""} flex cursor-pointer flex-col rounded-xl border border-ink-200 bg-white p-4 text-left">
+      <span class="flex items-center gap-1.5 text-sm text-ink-500">${title}<span class="ml-auto">${panel}</span></span>
+      <span class="mt-1 text-2xl font-semibold tracking-tight tnum ${accent}">${big}</span>
+      <span class="mt-0.5 text-xs text-ink-500 tnum">${sub}</span>${extra}</div>`;
+  const cobros = `<div class="tile flex flex-col rounded-xl border border-ink-200 bg-white p-4 xl:col-span-2">
+      <span class="flex items-center gap-1.5 text-sm text-ink-500"><i data-lucide="banknote" class="h-4 w-4 text-blue-600"></i>Cobros<span class="ml-auto">${ver("cob")}</span></span>
+      <span class="mt-1 text-2xl font-semibold tracking-tight tnum">${money(s.cobAmt)}</span>
+      <span class="mt-0.5 text-xs text-ink-500 tnum">${s.cob} guías con cobro</span>
+      <div class="mt-3 grid grid-cols-2 gap-2">
+        <div data-f="porRec" role="button" tabindex="0" class="cursor-pointer rounded-lg border ${S.filt === "porRec" ? "border-primary ring-1 ring-primary" : "border-ink-100"} bg-amber-50/50 p-2.5">
+          <span class="flex items-center gap-1 text-xs text-amber-800"><i data-lucide="hand-coins" class="h-3.5 w-3.5"></i>Por recoger</span>
+          <span class="block font-semibold tnum">${money(s.porRecAmt)}</span><span class="text-[11px] text-ink-500 tnum">${s.porRec} guías sin entregar</span></div>
+        <div data-f="recog" role="button" tabindex="0" class="cursor-pointer rounded-lg border ${S.filt === "recog" ? "border-primary ring-1 ring-primary" : "border-ink-100"} bg-green-50/50 p-2.5">
+          <span class="flex items-center gap-1 text-xs text-green-800"><i data-lucide="banknote" class="h-3.5 w-3.5"></i>A liquidar a FedEx<span class="ml-auto">${ver("liq", "")}</span></span>
+          <span class="block font-semibold tnum text-green-700">${money(s.recogAmt)}</span><span class="text-[11px] text-ink-500 tnum">${s.recog} recogidos</span></div>
+      </div></div>`;
+  return `<div class="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+    ${t("ent", `<i data-lucide="check-circle-2" class="h-4 w-4 text-green-600"></i>Entregas`, `${s.ent}<span class="text-base font-normal text-ink-400"> / ${s.n}</span>`, `Eficiencia <span class="font-semibold ${efTxt}">${s.efi.toFixed(1)}%</span>`, `<span class="mt-2 inline-flex w-fit rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ${efC}">${efT}</span>`)}
+    ${t("dex", `<i data-lucide="circle-x" class="h-4 w-4 text-red-600"></i>DEX`, s.dex, `${s.ent + s.dex ? Math.round(s.dex / (s.ent + s.dex) * 100) : 0}% de los intentos`, `<span class="mt-2 text-[11px] text-ink-500">${dexTop}</span>`, s.dex ? "text-red-700" : "", ver("dex"))}
+    ${t("hoy", `<i data-lucide="alarm-clock" class="h-4 w-4 text-orange-600"></i>Vencen hoy`, s.hoy, s.late ? `<span class="font-medium text-red-700">${s.late} ya vencidas</span> · sin entregar` : "Compromiso hoy, sin entregar", "", s.hoy ? "text-orange-700" : "", ver("hoy"))}
+    ${S.tipo === "historial"
+      ? `<div class="flex flex-col rounded-xl border border-dashed border-ink-200 bg-ink-50/60 p-4"><span class="flex items-center gap-1.5 text-sm text-ink-500"><i data-lucide="scan-line" class="h-4 w-4"></i>Escaneo ${CODE}</span><span class="mt-1 text-2xl font-semibold text-ink-300">—</span><span class="mt-0.5 text-xs text-ink-500">Elige una ruta, consolidado o desembarque</span></div>`
+      : t("sin67", `<i data-lucide="scan-line" class="h-4 w-4 text-indigo-600"></i>Sin ${CODE}`, s.sin67, s.sin67 ? `<span class="font-medium text-red-700">salieron sin escaneo ${CODE}</span>` : `Todas con ${CODE}`, `<span class="mt-3 flex h-1.5 overflow-hidden rounded-full bg-ink-100"><span class="bg-indigo-600" style="width:${(s.salieron - s.sin67) / Math.max(1, s.salieron) * 100}%"></span></span>`, s.sin67 ? "text-indigo-700" : "", ver("sin67"))}
+    ${cobros}
+  </div>`;
+}
+
+function chips(rows) {
+  return Object.entries(FILTERS).map(([k, v]) => {
+    const n = rows.filter(v.f).length;
+    if ((k === "bod" || k === "otro" || k === "f2") && !n) return "";
+    if (k === "sin67" && S.tipo === "historial") return "";
+    return `<button data-f="${k}" class="flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs ${S.filt === k ? "border-ink-900 bg-ink-900 text-white" : "border-ink-200 bg-white text-ink-600 hover:border-ink-300"}">${v.label}<span class="tnum ${S.filt === k ? "text-white/70" : "text-ink-400"}">${n}</span></button>`;
+  }).join("");
+}
+
+function table(rows) {
+  const showWhere = S.tipo !== "ruta";
+  let list = rows.filter(FILTERS[S.filt].f);
+  if (S.q) list = list.filter(p => p.g.includes(S.q) || p.name.toLowerCase().includes(S.q.toLowerCase()) || p.cp.includes(S.q));
+  list = [...list].sort(S.sort === "prio" ? (a, b) => prioRank(a) - prioRank(b) || b.evt - a.evt : (a, b) => b.evt - a.evt);
+  const PER = 25, pages = Math.max(1, Math.ceil(list.length / PER)); S.page = Math.min(S.page, pages);
+  const body = list.slice((S.page - 1) * PER, S.page * PER).map(p => `<tr data-g="${p.g}" class="cursor-pointer border-b border-ink-100 ${S.sel === p.g ? "on" : ""}">
+      <td class="px-4 py-2.5"><span class="flex items-center gap-1.5 font-medium tnum">${p.g}${p.f2 ? `<span class="rounded bg-violet-50 px-1 text-[10px] font-semibold text-violet-700 ring-1 ring-violet-600/20">F2</span>` : ""}${p.carrier === "DHL" ? `<span class="rounded bg-yellow-50 px-1 text-[10px] font-semibold text-yellow-800 ring-1 ring-yellow-600/30">DHL</span>` : ""}</span><span class="text-[11px] text-ink-500">${p.prio ? `<span class="font-medium text-primary">Prioritario</span> · ` : ""}${origin(p)}</span></td>
+      <td class="px-3 py-2.5">${badge(p)}</td>
+      <td class="px-3 py-2.5">${c67Cell(p)}</td>
+      <td class="px-3 py-2.5">${payCell(p)}</td>
+      <td class="max-w-[240px] px-3 py-2.5"><span class="block truncate">${p.name}</span><span class="block truncate text-[11px] text-ink-500">${p.city} · CP ${p.cp}</span></td>
+      ${showWhere ? `<td class="px-3 py-2.5 text-sm">${whereCell(p)}</td>` : ""}
+      <td class="px-3 py-2.5">${dueCell(p)}</td>
+      <td class="px-3 py-2.5 text-xs text-ink-500 tnum">${hm(p.evt)}</td>
+      <td class="pr-3"><i data-lucide="chevron-right" class="h-4 w-4 text-ink-300"></i></td></tr>`).join("");
+  return `<div class="overflow-hidden rounded-xl border border-ink-200 bg-white">
+    <div class="flex flex-wrap items-center gap-2 border-b border-ink-100 px-4 py-2.5">
+      <div class="flex flex-wrap gap-1.5">${chips(rows)}</div>
+      <div class="ml-auto flex items-center gap-2">
+        <div class="flex h-8 items-center gap-2 rounded-md border border-ink-200 px-2.5"><i data-lucide="search" class="h-3.5 w-3.5 text-ink-400"></i><input id="q" value="${S.q}" class="w-44 text-sm outline-none" placeholder="Guía, destinatario o CP" /></div>
+        <button id="sortBtn" class="flex h-8 items-center gap-1.5 rounded-md border border-ink-200 px-2.5 text-xs text-ink-600"><i data-lucide="arrow-down-up" class="h-3.5 w-3.5"></i>${S.sort === "prio" ? "Lo que requiere atención primero" : "Último movimiento"}</button>
+        <div class="relative"><button id="colsBtn" class="grid h-8 w-8 place-items-center rounded-md border border-ink-200" title="Columnas"><i data-lucide="columns-3" class="h-3.5 w-3.5 text-ink-500"></i></button>
+          ${S.cols ? `<div class="absolute right-0 top-9 z-40 w-48 rounded-lg border border-ink-200 bg-white p-1 text-sm shadow-xl">${["Guía", "Estatus", "Escaneo " + CODE, "Cobro", "Destinatario", "Ubicación", "Vence", "Últ. evento"].map(c => `<label class="flex items-center gap-2 rounded px-2 py-1.5 hover:bg-ink-50"><input type="checkbox" checked class="accent-[hsl(0_72%_51%)]">${c}</label>`).join("")}</div>` : ""}</div>
+      </div>
+    </div>
+    <div class="scroll-soft overflow-x-auto"><table class="w-full text-sm">
+      <thead class="bg-ink-50 text-left text-xs text-ink-500"><tr>
+        <th class="px-4 py-2 font-medium">Guía</th><th class="px-3 py-2 font-medium">Estatus</th><th class="px-3 py-2 font-medium">Escaneo ${CODE}</th><th class="px-3 py-2 font-medium">Cobro</th><th class="px-3 py-2 font-medium">Destinatario</th>${showWhere ? `<th class="px-3 py-2 font-medium">Ubicación</th>` : ""}<th class="px-3 py-2 font-medium">Vence</th><th class="px-3 py-2 font-medium">Últ. evento</th><th></th></tr></thead>
+      <tbody>${body || `<tr><td colspan="9" class="px-4 py-10 text-center text-sm text-ink-500">Ninguna guía con este filtro.</td></tr>`}</tbody></table></div>
+    <div class="flex items-center justify-between border-t border-ink-100 px-4 py-2 text-xs text-ink-500">
+      <span class="tnum">${list.length} guías · clic en una guía para ver su historial</span>
+      <span class="flex items-center gap-1"><button id="prev" class="grid h-7 w-7 place-items-center rounded border border-ink-200 ${S.page === 1 ? "opacity-40" : ""}"><i data-lucide="chevron-left" class="h-3.5 w-3.5"></i></button><span class="px-2 tnum">Página ${S.page} de ${pages}</span><button id="next" class="grid h-7 w-7 place-items-center rounded border border-ink-200 ${S.page === pages ? "opacity-40" : ""}"><i data-lucide="chevron-right" class="h-3.5 w-3.5"></i></button></span>
+    </div>
+  </div>`;
+}
+
+function porChofer(rows) {
+  const by = {};
+  rows.forEach(p => { const k = p.r ? p.r.id : "bodega"; (by[k] ||= []).push(p); });
+  const tr = Object.entries(by).sort().map(([k, rs]) => {
+    const s = stats(rs), r = rs[0].r;
+    if (!r) return `<tr class="border-b border-ink-100"><td class="px-4 py-3 text-ink-500" colspan="2"><i data-lucide="warehouse" class="mr-1 h-4 w-4 align-[-3px] text-amber-600"></i>Siguen en bodega</td><td class="px-3 py-3 tnum">${rs.length}</td><td colspan="5" class="px-3 py-3 text-xs text-ink-500">No han salido a ruta</td></tr>`;
+    const pct = Math.round(s.ent / s.n * 100);
+    return `<tr class="border-b border-ink-100">
+      <td class="px-4 py-3"><span class="block font-medium">${r.drv}</span><span class="text-[11px] text-ink-500">${r.veh} · ${r.plate} · <button class="underline decoration-dotted" title="Copiar">${r.id}</button></span></td>
+      <td class="w-56 px-3 py-3"><div class="flex items-center gap-2"><span class="flex h-1.5 flex-1 overflow-hidden rounded-full bg-ink-100"><span class="bg-green-600" style="width:${pct}%"></span><span class="bg-red-500" style="width:${s.dex / s.n * 100}%"></span></span><span class="w-9 text-right text-xs tnum">${pct}%</span></div></td>
+      <td class="px-3 py-3 tnum">${s.n}</td><td class="px-3 py-3 tnum">${s.ent}</td>
+      <td class="px-3 py-3 tnum ${s.dex ? "text-red-700" : "text-ink-400"}">${s.dex}</td>
+      <td class="px-3 py-3 tnum">${s.porRec ? `${money(s.porRecAmt)} <span class="text-[11px] text-ink-500">(${s.porRec})</span>` : "<span class='text-ink-300'>—</span>"}</td>
+      <td class="px-3 py-3 tnum">${s.recog ? `${money(s.recogAmt)} <span class="text-[11px] text-ink-500">(${s.recog})</span>` : "<span class='text-ink-300'>—</span>"}</td>
+      <td class="px-3 py-3 tnum ${s.sin67 ? "font-medium text-red-700" : "text-ink-400"}">${s.sin67 || "0"}</td></tr>`;
+  }).join("");
+  const dest = {}; rows.forEach(p => dest[p.city] = (dest[p.city] || 0) + 1);
+  const top = Object.entries(dest).sort((a, b) => b[1] - a[1]).slice(0, 10); const mx = top[0]?.[1] || 1;
+  return `<div class="grid gap-4 xl:grid-cols-[1fr_320px]">
+    <div class="overflow-hidden rounded-xl border border-ink-200 bg-white"><div class="scroll-soft overflow-x-auto"><table class="w-full text-sm">
+      <thead class="bg-ink-50 text-left text-xs text-ink-500"><tr><th class="px-4 py-2 font-medium">Chofer</th><th class="px-3 py-2 font-medium">Efectividad</th><th class="px-3 py-2 font-medium">Guías</th><th class="px-3 py-2 font-medium">Entregadas</th><th class="px-3 py-2 font-medium">DEX</th><th class="px-3 py-2 font-medium">Cobro por recoger</th><th class="px-3 py-2 font-medium">A liquidar</th><th class="px-3 py-2 font-medium">Sin ${CODE}</th></tr></thead>
+      <tbody>${tr}</tbody></table></div></div>
+    <div class="rounded-xl border border-ink-200 bg-white p-4"><p class="flex items-center gap-1.5 text-sm font-medium"><i data-lucide="map-pin" class="h-4 w-4 text-ink-400"></i>Top 10 destinos</p>
+      <div class="mt-3 space-y-2">${top.map(([c, v]) => `<div class="text-xs"><div class="flex justify-between"><span>${c}</span><span class="tnum text-ink-500">${v}</span></div><div class="mt-1 h-1.5 rounded-full bg-ink-100"><div class="h-1.5 rounded-full bg-primary" style="width:${v / mx * 100}%"></div></div></div>`).join("")}</div></div>
+  </div>`;
+}
+
+function render() {
+  const e = cur(), rows = e.rows(), s = stats(rows);
+  const views = S.tipo === "ruta" ? "" : `<div class="flex rounded-lg bg-ink-100 p-0.5 text-sm">${[["guias", "Guías"], ["chofer", "Por chofer"]].map(([k, l]) => `<button data-v="${k}" class="rounded-md px-3 py-1 ${S.vista === k ? "bg-white font-medium shadow-sm ring-1 ring-ink-200" : "text-ink-500"}">${l}</button>`).join("")}</div>`;
+  document.getElementById("app").innerHTML = header() + `
+  <div class="scroll-soft flex-1 overflow-y-auto bg-ink-50/60">
+    <div class="mx-auto max-w-[1440px] space-y-4 p-4 md:p-6">
+      <div class="rounded-xl border border-ink-200 bg-white px-4 py-3">
+        <div class="flex flex-wrap items-center gap-x-6 gap-y-2">${context(e, s)}</div>
+        <div class="mt-3">${statusBar(s)}</div>
+      </div>
+      ${tiles(s)}
+      ${views ? `<div class="flex items-center">${views}</div>` : ""}
+      ${S.tipo !== "ruta" && S.vista === "chofer" ? porChofer(rows) : table(rows)}
+    </div>
+  </div>`;
+  lucide.createIcons();
+  bind();
+  if (S.panel) sheet(S.panel, rows);
+}
+
+/* ======================= PANELES DE DETALLE (rediseño de los diálogos) ======================= */
+const PANELS = {
+  dex: { title: "DEX · no entregados", ic: "circle-x", icc: "text-red-600", desc: "Guías con excepción de entrega. Días en ruta y código DEX de FedEx.",
+    f: p => p.st === "dex", file: "dex",
+    summary: (L) => { const by = {}; L.forEach(p => by[p.dx[0]] = (by[p.dx[0]] || 0) + 1); return Object.entries(by).sort((a, b) => b[1] - a[1]).map(([k, v]) => chip(`DEX ${k} · ${DEX.find(d => d[0] === k)[1]}`, v, "red")).join(""); },
+    cols: ["Guía", "Destinatario", "Dirección", "Teléfono", "Tipo", "Días en ruta", "DEX"],
+    row: p => [gCell(p), p.name, `<span class="block max-w-[200px] truncate">${p.addr}</span>`, `<span class="tnum">${p.tel}</span>`, p.carrier, `<span class="tnum ${p.days > 3 ? "font-medium text-red-700" : "text-amber-700"}">${p.days} días</span>`, `<span class="font-medium text-red-700">DEX ${p.dx[0]}</span><span class="block text-[11px] text-ink-500">${p.dx[1]}</span>`] },
+  hoy: { title: "Vencen hoy sin entregar", ic: "alarm-clock", icc: "text-orange-600", desc: "Fecha compromiso de hoy (hora de Hermosillo) o ya vencida, sin entregar.",
+    f: p => (p.due === "today" || p.due === "late") && p.st !== "entregado", file: "vencen_hoy",
+    summary: L => chip("Ya vencidas", L.filter(p => p.due === "late").length, "red") + chip("Vencen hoy", L.filter(p => p.due === "today").length, "orange") + chip("En ruta", L.filter(p => p.st === "en_ruta").length, "sky") + chip("En bodega", L.filter(p => p.st === "en_bodega").length, "amber") + chip("DEX", L.filter(p => p.st === "dex").length, "red"),
+    cols: ["Guía", "Estatus", "Vence", "Ubicación", "Destino", "Carga", "Cobro"],
+    row: p => [gCell(p), badge(p), dueCell(p), whereCell(p), `<span class="block">${p.name}</span><span class="text-[11px] text-ink-500">${p.city} · CP ${p.cp}</span>`, p.f2 ? `<span class="rounded bg-violet-50 px-1.5 text-[11px] font-semibold text-violet-700">F2</span>` : "—", payCell(p)] },
+  sin67: { title: `Sin escaneo ${CODE}`, ic: "scan-line", icc: "text-indigo-600", desc: `Guías pendientes que FedEx no ha escaneado con código ${CODE}. El código sale de la configuración de la sucursal.`,
+    f: p => !p.has67 && p.st !== "en_bodega" && p.st !== "entregado", file: `sin_codigo_${CODE}`,
+    summary: L => { const by = {}; L.forEach(p => { const k = p.r ? p.r.drv : "Bodega"; by[k] = (by[k] || 0) + 1; }); return Object.entries(by).map(([k, v]) => chip(k, v, "indigo")).join(""); },
+    cols: ["Guía", "Destinatario", "Dirección", "CP", "Estado", "Fecha compromiso", "Último estatus"],
+    row: p => [gCell(p), p.name, `<span class="block max-w-[200px] truncate">${p.addr}</span>`, p.cp, badge(p), `<span class="text-xs">${p.dueTxt}</span>`, `<span class="text-xs tnum">16 dic ${hm(p.evt)}</span>`] },
+  cob: { title: "Todos los cobros", ic: "banknote", icc: "text-blue-600", desc: "Guías con cobro (COD / FTC), recogidos y por recoger.",
+    f: p => !!p.pay, file: "cobros", money: true,
+    summary: L => chip("Por recoger", money(sum(L.filter(p => p.st !== "entregado"))), "amber") + chip("Recogidos · a liquidar", money(sum(L.filter(p => p.st === "entregado"))), "green") + chip("COD", L.filter(p => p.pay.type === "COD").length, "ink") + chip("FTC", L.filter(p => p.pay.type === "FTC").length, "ink"),
+    cols: ["Guía", "Destinatario", "Dirección", "CP", "Destino", "Chofer", "Estado", "Pago"],
+    row: p => [gCell(p), p.name, `<span class="block max-w-[180px] truncate">${p.addr}</span>`, p.cp, p.city, p.r ? `<span class="block">${p.r.drv}</span><span class="text-[11px] text-ink-500">${p.r.plate}</span>` : "—", badge(p), payCell(p)] },
+  liq: { title: "A liquidar a FedEx", ic: "hand-coins", icc: "text-green-600", desc: "Cobros ya recogidos por el chofer (guías entregadas con cobro). Es lo que se liquida a FedEx.",
+    f: p => !!p.pay && p.st === "entregado", file: "cobros_a_liquidar", money: true,
+    summary: L => { const by = {}; L.forEach(p => { const k = p.r ? p.r.drv : "—"; by[k] = (by[k] || 0) + p.pay.amount; }); return Object.entries(by).map(([k, v]) => chip(k, money(v), "green")).join(""); },
+    cols: ["Guía", "Destinatario", "Dirección", "CP", "Destino", "Chofer", "Estado", "Pago"],
+    row: p => PANELS.cob.row(p) },
+};
+const chip = (l, v, c) => `<span class="inline-flex items-center gap-1.5 rounded-full bg-${c === "ink" ? "ink-100" : c + "-50"} px-2.5 py-1 text-xs text-${c === "ink" ? "ink-700" : c + "-800"}">${l}<span class="font-semibold tnum">${v}</span></span>`;
+const gCell = p => `<span class="flex items-center gap-1.5 font-medium tnum">${p.g}${p.f2 ? `<span class="rounded bg-violet-50 px-1 text-[10px] font-semibold text-violet-700">F2</span>` : ""}</span>`;
+
+function sheet(kind, rows) {
+  const P = PANELS[kind]; let L = rows.filter(P.f);
+  const all = L.length, total = P.money ? money(sum(L)) : null;
+  if (S.pq) L = L.filter(p => p.g.includes(S.pq) || p.name.toLowerCase().includes(S.pq.toLowerCase()));
+  const tabs = Object.entries(PANELS).filter(([k]) => !(k === "sin67" && S.tipo === "historial")).map(([k, v]) => `<button data-panel="${k}" class="flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs ${k === kind ? "bg-white font-semibold shadow-sm ring-1 ring-ink-200" : "text-ink-500 hover:text-ink-800"}"><i data-lucide="${v.ic}" class="h-3.5 w-3.5 ${v.icc}"></i>${v.title.replace(" · no entregados", "").replace(" sin entregar", "")}<span class="tnum text-ink-400">${rows.filter(v.f).length}</span></button>`).join("");
+  const el = document.getElementById("sheet");
+  el.innerHTML = `<div class="border-b border-ink-100 px-6 pb-4 pt-5">
+      <div class="flex items-start gap-3">
+        <span class="grid h-10 w-10 place-items-center rounded-xl bg-ink-50"><i data-lucide="${P.ic}" class="h-5 w-5 ${P.icc}"></i></span>
+        <div class="min-w-0"><h2 class="text-lg font-semibold tracking-tight">${P.title} <span class="font-normal text-ink-400 tnum">${all}</span></h2><p class="text-sm text-ink-500">${P.desc}</p></div>
+        ${total ? `<div class="ml-auto text-right"><span class="block text-xs text-ink-500">Total</span><span class="block text-xl font-semibold tnum">${total}</span></div>` : `<span class="ml-auto"></span>`}
+        <button id="sClose" class="grid h-8 w-8 place-items-center rounded-md hover:bg-ink-100" title="Cerrar (Esc)"><i data-lucide="x" class="h-4 w-4"></i></button>
+      </div>
+      <div class="mt-3 flex flex-wrap gap-1.5">${P.summary(rows.filter(P.f)) || ""}</div>
+      <div class="mt-4 flex flex-wrap rounded-lg bg-ink-100 p-0.5">${tabs}</div>
+    </div>
+    <div class="flex items-center gap-2 px-6 py-3">
+      <div class="flex h-8 flex-1 items-center gap-2 rounded-md border border-ink-200 px-2.5"><i data-lucide="search" class="h-3.5 w-3.5 text-ink-400"></i><input id="pq" value="${S.pq}" class="w-full text-sm outline-none" placeholder="Buscar guía o destinatario" /></div>
+      <button class="flex h-8 items-center gap-1.5 rounded-md border border-ink-200 px-2.5 text-xs text-ink-600" title="Copia todas las guías de la lista"><i data-lucide="copy" class="h-3.5 w-3.5"></i>Copiar guías</button>
+      <button class="flex h-8 items-center gap-1.5 rounded-md bg-ink-900 px-3 text-xs font-medium text-white" ${all ? "" : "disabled"}><i data-lucide="file-spreadsheet" class="h-3.5 w-3.5"></i>Exportar Excel</button>
+    </div>
+    <div class="scroll-soft flex-1 overflow-auto px-6 pb-4">
+      <table class="w-full text-sm"><thead class="sticky top-0 bg-white text-left text-xs text-ink-500"><tr>${P.cols.map(c => `<th class="border-b border-ink-100 px-2 py-2 font-medium">${c}</th>`).join("")}<th class="border-b border-ink-100"></th></tr></thead>
+      <tbody>${L.map(p => `<tr data-pg="${p.g}" class="cursor-pointer border-b border-ink-100">${P.row(p).map(c => `<td class="px-2 py-2.5 align-top">${c}</td>`).join("")}<td class="pr-1 pt-2.5"><i data-lucide="chevron-right" class="h-4 w-4 text-ink-300"></i></td></tr>`).join("") || `<tr><td colspan="9" class="py-12 text-center text-sm text-ink-500">${all ? "Ninguna guía coincide con la búsqueda." : "No hay guías en esta lista. Todo en orden."}</td></tr>`}</tbody></table>
+    </div>
+    <div class="flex items-center justify-between border-t border-ink-100 px-6 py-2.5 text-xs text-ink-500"><span class="tnum">${L.length} de ${all} guías</span><span>Clic en una guía para ver su historial · Esc para cerrar</span></div>`;
+  el.classList.add("open"); document.getElementById("shade").classList.remove("hidden");
+  lucide.createIcons();
+  document.getElementById("sClose").onclick = closeSheet;
+  el.querySelectorAll("[data-panel]").forEach(b => b.onclick = () => { S.panel = b.dataset.panel; S.pq = ""; sheet(S.panel, rows); });
+  const pq = document.getElementById("pq"); pq.oninput = () => { S.pq = pq.value; const pos = pq.selectionStart; sheet(kind, rows); const n = document.getElementById("pq"); n.focus(); n.setSelectionRange(pos, pos); };
+  el.querySelectorAll("tr[data-pg]").forEach(tr => tr.onclick = () => drawer(rows.find(x => x.g === tr.dataset.pg)));
+}
+function closeSheet() { S.panel = null; S.pq = ""; document.getElementById("sheet").classList.remove("open"); if (!document.getElementById("drawer").classList.contains("open")) document.getElementById("shade").classList.add("hidden"); }
+
+function drawer(p) {
+  const st = STATUS[p.st];
+  const ev = [
+    [p.st === "entregado" ? "Entregado" : p.st === "dex" ? `DEX ${p.dx[0]} · ${p.dx[1]}` : p.st === "en_ruta" ? "En camino a entrega" : p.st === "otro" ? "Devuelto a FedEx" : "En bodega", hm(p.evt), p.st === "entregado" ? "text-green-700" : p.st === "dex" ? "text-red-700" : "text-ink-700"],
+    ...(p.has67 ? [[`Escaneo ${CODE} · en vehículo para entrega`, hm(p.t67), "text-ink-700"]] : []),
+    ...(p.r ? [[`Salida a ruta ${p.r.id} · ${p.r.drv}`, hm(p.r.out), "text-ink-700"]] : []),
+    [`Validada en desembarque ${p.des}`, "6:58", "text-ink-700"],
+    [`Llegó en consolidado ${p.cons}`, "15 dic 22:10", "text-ink-700"],
+  ];
+  const d = document.getElementById("drawer");
+  d.innerHTML = `<div class="flex items-start gap-3 border-b border-ink-100 p-5">
+      <div class="min-w-0"><p class="text-xs text-ink-500">Guía ${p.carrier}${p.f2 ? " · Carga F2" : ""}</p><p class="text-lg font-semibold tnum">${p.g}</p>
+        <span class="mt-1 inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium ring-1 ${st.cls}"><i data-lucide="${st.ic}" class="h-3 w-3"></i>${p.st === "dex" ? "DEX " + p.dx[0] + " · " + p.dx[1] : st.label}</span></div>
+      <button id="dClose" class="ml-auto grid h-8 w-8 place-items-center rounded-md hover:bg-ink-100"><i data-lucide="x" class="h-4 w-4"></i></button></div>
+    <div class="scroll-soft flex-1 space-y-5 overflow-y-auto p-5 text-sm">
+      <dl class="grid grid-cols-2 gap-x-4 gap-y-3">
+        <div class="col-span-2"><dt class="text-xs text-ink-500">Destinatario</dt><dd class="font-medium">${p.name}</dd><dd class="text-ink-600">${p.addr}, ${p.city}, CP ${p.cp}</dd><dd class="text-ink-600 tnum">${p.tel}</dd></div>
+        <div><dt class="text-xs text-ink-500">Vence</dt><dd>${dueCell(p)}</dd></div>
+        <div><dt class="text-xs text-ink-500">Escaneo ${CODE}</dt><dd>${p.has67 ? "Sí, " + hm(p.t67) : p.st === "entregado" ? "No aplica" : `<span class="font-medium text-red-700">No tiene</span>`}</dd></div>
+        <div><dt class="text-xs text-ink-500">Cobro</dt><dd>${p.pay ? `${money(p.pay.amount)} ${p.pay.type} · ${p.st === "entregado" ? "recogido" : "por recoger"}` : "Sin cobro"}</dd></div>
+        <div><dt class="text-xs text-ink-500">Ubicación</dt><dd>${p.r ? `${p.r.drv} · ${p.r.plate}` : `En bodega · ${p.days} días`}</dd></div>
+        <div><dt class="text-xs text-ink-500">Consolidado</dt><dd class="tnum">${p.cons}</dd></div>
+        <div><dt class="text-xs text-ink-500">Desembarque</dt><dd class="tnum">${p.des}</dd></div>
+      </dl>
+      <div><p class="mb-2 text-xs font-medium text-ink-500">Historial</p>
+        <ol class="relative ml-1.5 border-l border-ink-200">${ev.map((x, i) => `<li class="mb-4 ml-4"><span class="absolute -left-[5px] mt-1.5 h-2.5 w-2.5 rounded-full ${i === 0 ? "bg-ink-900" : "bg-ink-300"}"></span><p class="${x[2]} ${i === 0 ? "font-medium" : ""}">${x[0]}</p><p class="text-xs text-ink-500 tnum">${x[1]}</p></li>`).join("")}</ol></div>
+    </div>
+    <div class="flex gap-2 border-t border-ink-100 p-4"><button class="flex h-9 flex-1 items-center justify-center gap-2 rounded-md border border-ink-200 text-sm"><i data-lucide="external-link" class="h-4 w-4"></i>Ver en FedEx</button><button class="flex h-9 flex-1 items-center justify-center gap-2 rounded-md border border-ink-200 text-sm"><i data-lucide="copy" class="h-4 w-4"></i>Copiar guía</button></div>`;
+  d.classList.add("open"); document.getElementById("shade").classList.remove("hidden");
+  lucide.createIcons();
+  document.getElementById("dClose").onclick = closeDrawer;
+}
+function closeDrawer() { S.sel = null; document.getElementById("drawer").classList.remove("open"); if (!S.panel) document.getElementById("shade").classList.add("hidden"); }
+
+function bind() {
+  document.querySelectorAll("[data-tipo]").forEach(b => b.onclick = () => { S.tipo = b.dataset.tipo; S.ent = 0; S.filt = "todo"; S.vista = "guias"; S.picker = false; S.page = 1; render(); });
+  document.querySelectorAll("[data-per]").forEach(b => b.onclick = () => { S.per = b.dataset.per; render(); });
+  const pb = document.getElementById("pickBtn"); if (pb) pb.onclick = ev => { ev.stopPropagation(); S.picker = !S.picker; S.exp = false; render(); };
+  document.getElementById("expBtn").onclick = ev => { ev.stopPropagation(); S.exp = !S.exp; S.picker = false; render(); };
+  document.getElementById("colsBtn")?.addEventListener("click", ev => { ev.stopPropagation(); S.cols = !S.cols; render(); });
+  document.querySelectorAll("[data-ent]").forEach(b => b.onclick = () => { S.ent = +b.dataset.ent; S.picker = false; S.filt = "todo"; S.page = 1; render(); });
+  document.querySelectorAll("#app [data-panel]").forEach(b => b.onclick = ev => { ev.stopPropagation(); S.panel = b.dataset.panel; S.pq = ""; sheet(S.panel, cur().rows()); });
+  document.querySelectorAll("#app [data-f]").forEach(b => b.onclick = ev => { ev.stopPropagation(); S.filt = S.filt === b.dataset.f ? "todo" : b.dataset.f; S.vista = "guias"; S.page = 1; render(); });
+  document.querySelectorAll("[data-v]").forEach(b => b.onclick = () => { S.vista = b.dataset.v; render(); });
+  const q = document.getElementById("q"); if (q) q.oninput = () => { S.q = q.value; S.page = 1; const pos = q.selectionStart; render(); const n = document.getElementById("q"); n.focus(); n.setSelectionRange(pos, pos); };
+  const sb = document.getElementById("sortBtn"); if (sb) sb.onclick = () => { S.sort = S.sort === "prio" ? "evt" : "prio"; render(); };
+  document.getElementById("prev")?.addEventListener("click", () => { S.page = Math.max(1, S.page - 1); render(); });
+  document.getElementById("next")?.addEventListener("click", () => { S.page++; render(); });
+  document.querySelectorAll("tr[data-g]").forEach(tr => tr.onclick = () => { S.sel = tr.dataset.g; const p = cur().rows().find(x => x.g === S.sel); render(); drawer(p); });
+}
+document.addEventListener("click", () => { if (S.picker || S.exp || S.cols) { S.picker = S.exp = S.cols = false; render(); } });
+document.getElementById("shade").onclick = () => { closeDrawer(); closeSheet(); };
+document.addEventListener("keydown", e => { if (e.key === "Escape") { if (document.getElementById("drawer").classList.contains("open")) closeDrawer(); else closeSheet(); document.getElementById("opt").classList.add("hidden"); } });
+
+/* ======================= PANEL: QUÉ SE CONSERVA ======================= */
+document.getElementById("optBtn").onclick = () => {
+  const o = document.getElementById("opt");
+  const row = (hoy, nuevo) => `<tr class="border-b border-ink-100"><td class="py-2 pr-4 align-top text-ink-700">${hoy}</td><td class="py-2 align-top">${nuevo}</td></tr>`;
+  o.innerHTML = `<div class="scroll-soft max-h-[85vh] w-[860px] max-w-full overflow-y-auto rounded-2xl bg-white p-7 shadow-2xl">
+    <div class="flex items-start"><div><h2 class="text-xl font-semibold tracking-tight">Qué se conserva y qué cambia</h2><p class="mt-1 text-sm text-ink-500">Cada dato y acción de la pantalla actual, y dónde queda en la nueva.</p></div><button id="oClose" class="ml-auto grid h-8 w-8 place-items-center rounded-md hover:bg-ink-100"><i data-lucide="x" class="h-4 w-4"></i></button></div>
+    <table class="mt-5 w-full text-sm"><thead class="text-left text-xs text-ink-500"><tr><th class="pb-2 font-medium">Hoy</th><th class="pb-2 font-medium">En el nuevo diseño</th></tr></thead><tbody>
+      ${row("Selectores de consolidado, desembarque y ruta (tarjeta del cuerpo)", "Encabezado: tipo + selector con búsqueda (fecha, chofer, guías)")}
+      ${row("Historial: chofer, periodo (hoy/semana/mes/personalizado), Buscar historial", "Cuarta opción <b>Historial</b> del encabezado: chofer + periodo")}
+      ${row("Excel de eficiencia (historial)", "Menú Exportar → Excel de eficiencia (historial)")}
+      ${row("Sucursal, frescura FedEx, actualizar", "Igual, en el encabezado")}
+      ${row("Exportar: Excel de paquetes, PDF eficiencia, Pendientes, Sin 67, Último inventario sin 67", "Mismo menú Exportar, agrupado por \"esta selección\" y \"toda la sucursal\"")}
+      ${row("Datos de la selección (chofer, vehículo, salida, estado / tipo, fecha, carrier) y total de paquetes", "Franja de contexto con el total a la derecha")}
+      ${row("Barra de estatus: entregados, en ruta, en bodega, DEX, otros", "Igual, debajo del contexto")}
+      ${row("Eficiencia + etiqueta (Excelente/Bueno/Regular/Bajo)", "Dentro del indicador Entregas")}
+      ${row("Entregados", "Indicador Entregas (filtra la tabla)")}
+      ${row("No entregados (DEX) → Ver + Exportar", "Indicador DEX con top de códigos → <b>Ver</b> abre panel con Exportar Excel")}
+      ${row("Vencen hoy → Ver + Excel", "Indicador Vencen hoy (incluye vencidas) → <b>Ver</b> con Exportar Excel")}
+      ${row("Sin 67/44 → Ver + Excel", "Indicador Sin 67 → <b>Ver</b> con Exportar Excel (en historial muestra —)")}
+      ${row("Cobros (todos) → Ver + Exportar", "Indicador Cobros → <b>Ver</b> con Exportar Excel")}
+      ${row("A liquidar a FedEx → Ver + Exportar", "Dentro de Cobros: \"A liquidar a FedEx\" → <b>Ver</b> con Exportar Excel. Nuevo: \"Por recoger\"")}
+      ${row("Tabla: guía + origen, estatus + DEX, vence, ubicación, destino, carga F2, cobro, historial", "Igual + columna Escaneo 67, marca F2/DHL junto a la guía, historial en panel lateral")}
+      ${row("Filtros de la tabla: búsqueda, estatus, carga, columnas, paginación", "Búsqueda, chips (incluye Carga/F2, Otros), columnas, paginación")}
+      ${row("Dashboard: efectividad por ruta, detalle operativo (tracking de despacho), distribución, top 10 destinos, rendimiento, índice DEX, liquidación pendiente, PDF", "Vista <b>Por chofer</b> (efectividad, tracking copiable, cobros, sin 67) + Top 10 destinos. Distribución, rendimiento, DEX y liquidación ya viven en la barra e indicadores. PDF en Exportar")}
+      ${row("Limpiar selección", "Cambiar de tipo o de selección desde el encabezado")}
+    </tbody></table>
+    <h3 class="mt-6 text-sm font-semibold">Paneles de detalle (antes diálogos)</h3>
+    <ul class="mt-2 list-disc space-y-1.5 pl-5 text-sm text-ink-700">
+      <li>Panel lateral ancho en lugar de diálogo centrado: la tabla de atrás no se pierde.</li>
+      <li>Pestañas para saltar entre DEX, Vencen hoy, Sin 67, Cobros y A liquidar sin cerrar.</li>
+      <li>Resumen arriba: códigos DEX, vencidas vs hoy, sin 67 por chofer, por recoger vs recogido, total a liquidar por chofer.</li>
+      <li>Buscar, Copiar guías y <b>Exportar Excel</b> en cada panel. Clic en una guía abre su historial.</li>
+      <li>Se conservan todas las columnas de cada diálogo actual.</li>
+    </ul></div>`;
+  o.classList.remove("hidden"); o.classList.add("flex"); lucide.createIcons();
+  document.getElementById("oClose").onclick = () => o.classList.add("hidden");
+  o.onclick = e => { if (e.target === o) o.classList.add("hidden"); };
+};
+
+render();
+</script>
+</body>
+</html>

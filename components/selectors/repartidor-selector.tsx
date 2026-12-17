@@ -1,12 +1,12 @@
 "use client";
 
-import { useState, useEffect } from "react"
-import { Check, ChevronsUpDown, User } from "lucide-react"
+import { useState, useEffect, useMemo } from "react"
+import { ChevronDown, Users } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { Badge } from "@/components/ui/badge"
+import { CheckBox, MultiBar, MultiSummary, PickerFooter, initials, norm } from "./picker-kit"
 import { getDriversBySucursalId } from "@/lib/services/drivers"
 import { useAuthStore } from '@/store/auth.store'
 import { Driver } from "@/lib/types"
@@ -101,82 +101,71 @@ export function RepartidorSelector({
     }
   }, [repartidores, selectedRepartidores, onSelectionChange, loadedFor, effectiveSubsidiaryId]);
 
-  return (
-    <div className="space-y-2">
-      {/* 2. Cambiamos modal={true} a modal={false} */}
-      <Popover open={open} onOpenChange={setOpen} modal={isInsideModal}>
-        <PopoverTrigger asChild>
-          <Button
-            variant="outline"
-            role="combobox"
-            aria-expanded={open}
-            className="w-full justify-between bg-transparent relative pr-8 min-h-9"
-            disabled={disabled || isLoading || !effectiveSubsidiaryId}
-          >
-            <div className="flex items-center gap-2 truncate">
-              <User className="h-4 w-4 flex-shrink-0" />
-              <span className="truncate">
-                {!effectiveSubsidiaryId
-                  ? "Selecciona una sucursal primero"
-                  : selectedRepartidores.length === 0
-                  ? "Seleccionar repartidores..."
-                  : `${selectedRepartidores.length} repartidor(es) seleccionado(s)`}
-              </span>
-            </div>
-            <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-50 absolute right-2 top-1/2 -translate-y-1/2" />
-          </Button>
-        </PopoverTrigger>
-        
-        {/* 3. Aplicamos la variable CSS nativa como clase para un ancho consistente */}
-        <PopoverContent 
-          className="w-[var(--radix-popover-trigger-width)] p-0 z-[100]"
-          align="start"
-          avoidCollisions={true}
-          collisionPadding={16}
-          sideOffset={4}
-        >
-          <Command>
-            <CommandInput placeholder="Buscar repartidor..." />
-            <CommandList>
-              <CommandEmpty>
-                {!effectiveSubsidiaryId 
-                  ? "Selecciona una sucursal primero" 
-                  : "No se encontraron repartidores."}
-              </CommandEmpty>
-              <CommandGroup className="max-h-64 overflow-y-auto">
-                {repartidores.map((repartidor) => (
-                  <CommandItem 
-                    key={repartidor.id} 
-                    value={repartidor.name} 
-                    onSelect={() => handleSelect(repartidor.id)}
-                    className="flex items-center py-2"
-                  >
-                    <Check
-                      className={cn(
-                        "mr-2 h-4 w-4 flex-shrink-0",
-                        selectedRepartidores.some(r => r.id === repartidor.id) ? "opacity-100" : "opacity-0",
-                      )}
-                    />
-                    <div className="flex flex-col min-w-0">
-                      <span className="font-medium truncate">{repartidor.name}</span>
-                    </div>
-                  </CommandItem>
-                ))}
-              </CommandGroup>
-            </CommandList>
-          </Command>
-        </PopoverContent>
-      </Popover>
+  const [query, setQuery] = useState("")
+  const visible = useMemo(() => {
+    const q = norm(query.trim())
+    return [...repartidores]
+      .sort((a, b) => a.name.localeCompare(b.name, "es"))
+      .filter((r) => !q || norm(r.name).includes(q))
+  }, [repartidores, query])
+  const selectedNames = getSelectedNames()
 
-      {selectedRepartidores.length > 0 && (
-        <div className="flex flex-wrap gap-1 max-w-full">
-          {getSelectedNames().map((name) => (
-            <Badge key={name} variant="default" className="text-xs truncate max-w-[120px]">
-              {name}
-            </Badge>
-          ))}
-        </div>
-      )}
-    </div>
+  return (
+    <Popover open={open} onOpenChange={(o) => { setOpen(o); if (!o) setQuery("") }} modal={isInsideModal}>
+      <PopoverTrigger asChild>
+        <Button
+          variant="outline"
+          role="combobox"
+          aria-expanded={open}
+          className="h-9 w-full justify-start gap-2 bg-transparent px-3 font-normal"
+          disabled={disabled || isLoading || !effectiveSubsidiaryId}
+          title={selectedNames.join(", ") || undefined}
+        >
+          <Users className="h-4 w-4 shrink-0 text-muted-foreground" />
+          <MultiSummary
+            names={selectedNames}
+            placeholder={!effectiveSubsidiaryId ? "Selecciona una sucursal primero" : isLoading ? "Cargando choferes…" : "Seleccionar choferes…"}
+          />
+          <ChevronDown className="ml-auto h-4 w-4 shrink-0 opacity-50" />
+        </Button>
+      </PopoverTrigger>
+
+      <PopoverContent
+        className="z-[100] w-[max(var(--radix-popover-trigger-width),320px)] p-0"
+        align="start"
+        avoidCollisions={true}
+        collisionPadding={16}
+        sideOffset={4}
+      >
+        <Command shouldFilter={false} loop>
+          <CommandInput placeholder="Buscar chofer…" value={query} onValueChange={setQuery} />
+          <MultiBar
+            selectedCount={selectedRepartidores.length}
+            visibleCount={visible.length}
+            filtered={!!query.trim()}
+            onAll={() => onSelectionChange([...selectedRepartidores, ...visible.filter((r) => !selectedRepartidores.some((s) => s.id === r.id))])}
+            onClear={() => onSelectionChange([])}
+          />
+          <CommandList className="max-h-[320px]">
+            <CommandEmpty>
+              {!effectiveSubsidiaryId ? "Selecciona una sucursal primero" : query ? `Ningún chofer coincide con "${query}".` : "No hay choferes."}
+            </CommandEmpty>
+            <CommandGroup>
+              {visible.map((repartidor) => {
+                const on = selectedRepartidores.some((r) => r.id === repartidor.id)
+                return (
+                  <CommandItem key={repartidor.id} value={repartidor.id} onSelect={() => handleSelect(repartidor.id)} className="gap-2.5 px-2 py-1.5">
+                    <CheckBox on={on} />
+                    <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-muted text-[10px] font-semibold text-muted-foreground">{initials(repartidor.name)}</span>
+                    <span className="truncate">{repartidor.name}</span>
+                  </CommandItem>
+                )
+              })}
+            </CommandGroup>
+          </CommandList>
+          <PickerFooter shown={visible.length} total={repartidores.length} noun="choferes" />
+        </Command>
+      </PopoverContent>
+    </Popover>
   )
 }

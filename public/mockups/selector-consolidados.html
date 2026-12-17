@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Mockup · Selector de consolidados — PMY App</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+<script>
+  tailwind.config = { theme: { extend: {
+    fontFamily: { sans: ["Inter", "ui-sans-serif", "system-ui"] },
+    colors: {
+      border: "hsl(0 0% 89.8%)", foreground: "hsl(20 14.3% 4.1%)",
+      primary: { DEFAULT: "hsl(0 72% 51%)", foreground: "hsl(60 9.1% 97.8%)" },
+      muted: { DEFAULT: "hsl(0 0% 96.1%)", foreground: "hsl(0 0% 45.1%)" },
+      ink: { 50: "#f6f7f9", 100: "#eceef2", 200: "#d5d9e0", 300: "#aeb5c2", 400: "#7d8696", 500: "#5b6474", 600: "#434b59", 700: "#323844", 800: "#22262f", 900: "#15181e" },
+    },
+  } } };
+</script>
+<style>
+  body { font-family: Inter, ui-sans-serif, system-ui; font-feature-settings: "cv11", "ss01"; }
+  .tnum { font-variant-numeric: tabular-nums; }
+  .scroll-soft::-webkit-scrollbar { width: 6px; } .scroll-soft::-webkit-scrollbar-thumb { background: #d5d9e0; border-radius: 9999px; }
+  i[data-lucide] { display: inline-flex; }
+  :focus-visible { outline: 2px solid hsl(0 72% 51%); outline-offset: 2px; }
+  .opt[aria-selected="true"] { background: #fef2f2; }
+  .opt.kb { background: #f6f7f9; }
+  .opt[aria-selected="true"].kb { background: #fee2e2; }
+</style>
+</head>
+<body class="bg-ink-50 text-foreground antialiased">
+
+<div class="mx-auto max-w-[1180px] px-6 py-8 space-y-10">
+
+  <div>
+    <h1 class="text-xl font-semibold tracking-tight">Selector de consolidados</h1>
+    <p class="mt-1 max-w-2xl text-sm text-muted-foreground">Maqueta interactiva con consolidados reales de Cabo San Lucas. Abre el selector, busca, filtra por tipo y usa ↑ ↓ y Enter. Se usa en Monitoreo (versión compacta, en el encabezado) y en Pagos FedEx (versión normal).</p>
+  </div>
+
+  <!-- ======================= EN EL ENCABEZADO (compacto) ======================= -->
+  <section class="space-y-3">
+    <h2 class="text-sm font-medium text-ink-600">En el encabezado de Monitoreo</h2>
+    <div class="rounded-xl border bg-white">
+      <div class="flex items-start justify-between gap-4 px-5 py-4">
+        <div class="flex items-start gap-3">
+          <span class="grid h-9 w-9 place-items-center rounded-lg bg-primary text-white"><i data-lucide="activity" class="h-4 w-4"></i></span>
+          <div><p class="font-semibold leading-tight">Monitoreo</p><p class="text-sm text-muted-foreground">Entregas, DEX, cobros y escaneo 67 por consolidado, desembarque o ruta</p></div>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 border-t px-5 py-3">
+        <div class="inline-flex h-9 items-center rounded-md bg-muted p-0.5 text-sm">
+          <button class="h-8 rounded bg-white px-3 font-semibold shadow-sm">Consolidado</button>
+          <button class="h-8 rounded px-3 text-muted-foreground">Desembarque</button>
+          <button class="h-8 rounded px-3 text-muted-foreground">Ruta</button>
+          <button class="inline-flex h-8 items-center gap-1.5 rounded px-3 text-muted-foreground"><i data-lucide="history" class="h-3.5 w-3.5"></i>Historial</button>
+        </div>
+
+        <div class="relative w-[340px]" data-picker="compact"></div>
+
+        <button class="inline-flex h-9 w-52 items-center justify-between rounded-md border bg-white px-3 text-sm font-medium"><span class="inline-flex items-center gap-2"><i data-lucide="warehouse" class="h-4 w-4 text-muted-foreground"></i>Cabo San Lucas</span><i data-lucide="chevrons-up-down" class="h-4 w-4 opacity-50"></i></button>
+        <span class="inline-flex h-9 items-center gap-2 rounded-md border border-emerald-200 bg-emerald-50 px-3 text-xs text-emerald-800"><span class="h-2 w-2 rounded-full bg-emerald-600"></span>FedEx al día · 10:08 p.m.</span>
+        <button class="grid h-9 w-9 place-items-center rounded-md border bg-white"><i data-lucide="refresh-cw" class="h-4 w-4"></i></button>
+        <button class="inline-flex h-9 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-white"><i data-lucide="download" class="h-4 w-4"></i>Exportar<i data-lucide="chevron-down" class="h-4 w-4 opacity-70"></i></button>
+      </div>
+      <div class="h-64 border-t bg-ink-50/60"></div>
+    </div>
+  </section>
+
+  <!-- ======================= NORMAL (formularios) ======================= -->
+  <section class="space-y-3">
+    <h2 class="text-sm font-medium text-ink-600">Versión normal (Pagos FedEx y formularios)</h2>
+    <div class="rounded-xl border bg-white p-5">
+      <label class="mb-1.5 block text-sm font-medium">Consolidado</label>
+      <div class="relative w-[420px]" data-picker="normal"></div>
+      <div class="h-56"></div>
+    </div>
+  </section>
+
+  <!-- ======================= ANTES / DESPUÉS ======================= -->
+  <section class="space-y-3">
+    <h2 class="text-sm font-medium text-ink-600">Qué cambia</h2>
+    <div class="grid gap-4 md:grid-cols-2 text-sm">
+      <div class="rounded-xl border bg-white p-5">
+        <p class="font-medium">Antes</p>
+        <ul class="mt-2 list-disc space-y-1 pl-5 text-muted-foreground">
+          <li>Renglones de 3 líneas: solo caben 4 consolidados a la vista.</li>
+          <li>Etiquetas de colores (morado, gris, naranja) y emoji 📦 repetidas en cada renglón.</li>
+          <li>La fecha se repite en cada renglón aunque muchos son del mismo día.</li>
+          <li>Sin filtro por tipo; la búsqueda no entiende "aéreo".</li>
+        </ul>
+      </div>
+      <div class="rounded-xl border bg-white p-5">
+        <p class="font-medium">Ahora</p>
+        <ul class="mt-2 list-disc space-y-1 pl-5 text-muted-foreground">
+          <li>Un renglón por consolidado: caben 9–10 a la vista.</li>
+          <li>Agrupados por día (Hoy, Ayer, Lun 14 dic…); la fecha sale una vez.</li>
+          <li>Tipo con ícono (avión / camión) y paquetes alineados a la derecha con una barra de tamaño.</li>
+          <li>Filtro Todos · Aéreo · Ordinario con conteos; FedEx / DHL solo aparece si hay de ambos.</li>
+          <li>Busca por número, tipo, paquetes o paquetería. Teclado: ↑ ↓, Enter, Esc.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+const TODAY = new Date(2026, 11, 16)
+const DATA = [
+  ["305835088450","2026-12-15","FEDEX","AEREO",85],
+  ["305835196532","2026-12-15","FEDEX","ORDINARIO",204],
+  ["305835146814","2026-12-15","FEDEX","ORDINARIO",72],
+  ["305834869358","2026-12-15","FEDEX","ORDINARIO",23],
+  ["305835072624","2026-12-14","FEDEX","ORDINARIO",6],
+  ["305834985770","2026-12-14","FEDEX","ORDINARIO",88],
+  ["305834783820","2026-12-14","FEDEX","ORDINARIO",140],
+  ["305835313770","2026-12-14","FEDEX","AEREO",117],
+  ["305834624839","2026-12-12","FEDEX","ORDINARIO",19],
+  ["305834881153","2026-12-12","FEDEX","AEREO",118],
+  ["305834998118","2026-12-12","FEDEX","ORDINARIO",64],
+  ["305835049913","2026-12-12","FEDEX","ORDINARIO",199],
+  ["305834934242","2026-12-11","FEDEX","ORDINARIO",84],
+  ["305834461183","2026-12-11","FEDEX","ORDINARIO",42],
+].map(([cons,date,carrier,type,n],i)=>({id:"c"+i,cons,date,carrier,type,n}))
+const MAX = Math.max(...DATA.map(d=>d.n))
+const DOW = ["Dom","Lun","Mar","Mié","Jue","Vie","Sáb"], MON = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"]
+const parse = s => { const [y,m,d]=s.split("-").map(Number); return new Date(y,m-1,d) }
+const short = s => { const d=parse(s); return `${d.getDate()} ${MON[d.getMonth()]}` }
+const dayLabel = s => { const d=parse(s), diff=Math.round((TODAY-d)/864e5); const base=`${DOW[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}`; return diff===0?`Hoy · ${base}`:diff===1?`Ayer · ${base}`:base }
+const typeLabel = t => t==="AEREO"?"Aéreo":t.charAt(0)+t.slice(1).toLowerCase()
+const typeIcon = t => t==="AEREO"?"plane":"truck"
+const carrierMark = c => c==="DHL"
+  ? `<span class="inline-flex h-4 items-center rounded-[3px] bg-[#ffcc00] px-1 text-[9px] font-bold text-[#d40511]">DHL</span>`
+  : `<span class="text-[10px] font-bold tracking-tight"><span class="text-[#4d148c]">Fed</span><span class="text-[#ff6200]">Ex</span></span>`
+
+function mountPicker(host){
+  const compact = host.dataset.picker==="compact"
+  let value = compact ? "c0" : null, open=false, q="", type="all", kb=0
+  host.innerHTML = `
+    <button type="button" class="trigger flex w-full items-center gap-2 rounded-md border bg-white px-3 text-left text-sm hover:bg-ink-50 ${compact?"h-9":"h-10"}" aria-haspopup="listbox" aria-expanded="false"></button>
+    <div class="pop absolute left-0 top-full z-20 mt-1 hidden w-[440px] overflow-hidden rounded-lg border bg-white shadow-lg">
+      <div class="flex items-center gap-2 border-b px-3"><i data-lucide="search" class="h-4 w-4 text-muted-foreground"></i>
+        <input class="h-10 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" placeholder="Número, tipo o paquetes…" /></div>
+      <div class="types flex gap-1 border-b px-3 py-2"></div>
+      <div class="list scroll-soft max-h-[360px] overflow-y-auto py-1" role="listbox"></div>
+      <div class="flex items-center justify-between border-t bg-ink-50 px-3 py-2 text-[11px] text-muted-foreground"><span class="count"></span><span class="whitespace-nowrap">↑ ↓ · Enter · Esc</span></div>
+    </div>`
+  const $ = s => host.querySelector(s)
+  const trigger=$(".trigger"), pop=$(".pop"), input=$("input"), list=$(".list")
+
+  const filtered = () => DATA.filter(d => (type==="all"||d.type===type) &&
+    `${d.cons} ${d.type} ${typeLabel(d.type)} ${d.n} ${d.carrier}`.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").includes(q.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"")))
+
+  function renderTrigger(){
+    const d = DATA.find(x=>x.id===value)
+    trigger.innerHTML = d
+      ? `<i data-lucide="${typeIcon(d.type)}" class="h-4 w-4 shrink-0 text-muted-foreground"></i>
+         <span class="font-medium tnum">${d.cons}</span>
+         <span class="truncate text-xs text-muted-foreground">${typeLabel(d.type)} · ${short(d.date)} · ${d.n} paq.</span>
+         <i data-lucide="chevron-down" class="ml-auto h-4 w-4 shrink-0 opacity-50"></i>`
+      : `<i data-lucide="container" class="h-4 w-4 shrink-0 text-muted-foreground"></i><span class="text-muted-foreground">Elegir consolidado…</span><i data-lucide="chevron-down" class="ml-auto h-4 w-4 shrink-0 opacity-50"></i>`
+    lucide.createIcons()
+  }
+  function renderTypes(){
+    const base = DATA.filter(d=>`${d.cons} ${d.n}`.includes(q)||!q)
+    const opts=[["all","Todos",DATA.length],["AEREO","Aéreo",DATA.filter(d=>d.type==="AEREO").length],["ORDINARIO","Ordinario",DATA.filter(d=>d.type==="ORDINARIO").length]]
+    $(".types").innerHTML = opts.map(([k,l,n])=>`<button type="button" data-t="${k}" class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs ${type===k?"border-foreground bg-foreground text-white":"text-muted-foreground hover:text-foreground"}">${l}<span class="tnum opacity-70">${n}</span></button>`).join("")
+  }
+  function renderList(){
+    const rows = filtered(); kb = Math.min(kb, Math.max(rows.length-1,0))
+    let html="", last=""
+    rows.forEach((d,i)=>{
+      if(d.date!==last){ last=d.date; const dayRows=rows.filter(r=>r.date===d.date); html+=`<div class="sticky top-0 z-10 flex justify-between bg-white/95 px-3 pb-1 pt-2.5 text-[11px] font-medium text-muted-foreground backdrop-blur"><span>${dayLabel(d.date)}</span><span class="tnum">${dayRows.length} · ${dayRows.reduce((a,r)=>a+r.n,0)} paq.</span></div>` }
+      html+=`<div role="option" data-id="${d.id}" data-i="${i}" aria-selected="${d.id===value}" class="opt ${i===kb?"kb":""} mx-1 flex cursor-pointer items-center gap-3 rounded-md px-2 py-1.5 text-sm">
+        <i data-lucide="check" class="h-4 w-4 shrink-0 text-primary ${d.id===value?"":"invisible"}"></i>
+        <span class="w-[104px] font-medium tnum">${d.cons}</span>
+        <span class="flex w-24 items-center gap-1.5 text-xs text-ink-600"><i data-lucide="${typeIcon(d.type)}" class="h-3.5 w-3.5 text-ink-400"></i>${typeLabel(d.type)}</span>
+        <span class="w-10">${carrierMark(d.carrier)}</span>
+        <span class="ml-auto flex items-center gap-2"><span class="h-1 w-14 overflow-hidden rounded-full bg-ink-100"><span class="block h-full rounded-full bg-ink-400" style="width:${Math.max(6,d.n/MAX*100)}%"></span></span><span class="w-14 text-right text-xs tnum text-ink-700">${d.n} paq.</span></span>
+      </div>`
+    })
+    list.innerHTML = html || `<p class="px-3 py-8 text-center text-sm text-muted-foreground">Ningún consolidado coincide con "${q}".</p>`
+    $(".count").textContent = `${rows.length} de ${DATA.length} · últimos 15 días`
+    lucide.createIcons()
+    list.querySelector(".opt.kb")?.scrollIntoView({block:"nearest"})
+  }
+  const setOpen = v => { open=v; pop.classList.toggle("hidden",!v); trigger.setAttribute("aria-expanded",v); if(v){ kb=Math.max(0,filtered().findIndex(d=>d.id===value)); renderTypes(); renderList(); input.focus() } }
+  const choose = id => { value = id; renderTrigger(); setOpen(false); trigger.focus() }
+
+  trigger.onclick = () => setOpen(!open)
+  input.oninput = e => { q=e.target.value; kb=0; renderList() }
+  $(".types").onclick = e => { const b=e.target.closest("[data-t]"); if(!b) return; type=b.dataset.t; kb=0; renderTypes(); renderList() }
+  list.onclick = e => { const o=e.target.closest(".opt"); if(o) choose(o.dataset.id) }
+  list.onmousemove = e => { const o=e.target.closest(".opt"); if(o && +o.dataset.i!==kb){ kb=+o.dataset.i; list.querySelectorAll(".opt").forEach(x=>x.classList.toggle("kb",+x.dataset.i===kb)) } }
+  input.onkeydown = e => {
+    const rows=filtered()
+    if(e.key==="ArrowDown"){ e.preventDefault(); kb=Math.min(kb+1,rows.length-1); renderList() }
+    else if(e.key==="ArrowUp"){ e.preventDefault(); kb=Math.max(kb-1,0); renderList() }
+    else if(e.key==="Enter" && rows[kb]){ choose(rows[kb].id) }
+    else if(e.key==="Escape"){ setOpen(false); trigger.focus() }
+  }
+  document.addEventListener("mousedown", e => { if(open && !host.contains(e.target)) setOpen(false) })
+  renderTrigger()
+  if(compact) setTimeout(()=>setOpen(true),300)
+}
+document.querySelectorAll("[data-picker]").forEach(mountPicker)
+lucide.createIcons()
+</script>
+</body>
+</html>

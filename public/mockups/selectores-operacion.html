@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Mockup · Selectores de rutas, choferes, desembarques y vehículos — PMY App</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+<script>
+  tailwind.config = { theme: { extend: {
+    fontFamily: { sans: ["Inter", "ui-sans-serif", "system-ui"] },
+    colors: {
+      border: "hsl(0 0% 89.8%)", foreground: "hsl(20 14.3% 4.1%)",
+      primary: { DEFAULT: "hsl(0 72% 51%)" },
+      muted: { DEFAULT: "hsl(0 0% 96.1%)", foreground: "hsl(0 0% 45.1%)" },
+      ink: { 50: "#f6f7f9", 100: "#eceef2", 200: "#d5d9e0", 300: "#aeb5c2", 400: "#7d8696", 500: "#5b6474", 600: "#434b59", 700: "#323844", 800: "#22262f", 900: "#15181e" },
+    },
+  } } };
+</script>
+<style>
+  body { font-family: Inter, ui-sans-serif, system-ui; font-feature-settings: "cv11", "ss01"; }
+  .tnum { font-variant-numeric: tabular-nums; }
+  .scroll-soft::-webkit-scrollbar { width: 6px; } .scroll-soft::-webkit-scrollbar-thumb { background: #d5d9e0; border-radius: 9999px; }
+  i[data-lucide] { display: inline-flex; }
+  :focus-visible { outline: 2px solid hsl(0 72% 51%); outline-offset: 2px; }
+  .opt.sel { background: #fef2f2; } .opt.kb { background: #f6f7f9; } .opt.sel.kb { background: #fee2e2; }
+  .opt.off { opacity: .5; cursor: not-allowed; }
+</style>
+</head>
+<body class="bg-ink-50 text-foreground antialiased">
+<div class="mx-auto max-w-[1180px] space-y-8 px-6 py-8">
+  <div>
+    <h1 class="text-xl font-semibold tracking-tight">Selectores con el estilo del de consolidados</h1>
+    <p class="mt-1 max-w-3xl text-sm text-muted-foreground">Misma receta en todos: un renglón por elemento, datos alineados en columnas, filtros con conteo arriba, búsqueda sin acentos, teclado (↑ ↓, Enter, Esc) y pie con el conteo. Datos reales de Cabo San Lucas. Abre cada uno.</p>
+  </div>
+
+  <div class="grid gap-6 lg:grid-cols-2">
+    <section class="rounded-xl border bg-white p-5">
+      <p class="font-medium">Salidas a ruta</p>
+      <p class="mb-3 text-xs text-muted-foreground">Monitoreo (compacto) y Pagos FedEx. Agrupadas por día; filtro por estado.</p>
+      <div class="relative w-[380px]" data-picker="salidas"></div>
+      <div class="h-[430px]"></div>
+    </section>
+    <section class="rounded-xl border bg-white p-5">
+      <p class="font-medium">Desembarques</p>
+      <p class="mb-3 text-xs text-muted-foreground">Monitoreo (compacto) y Pagos FedEx. Agrupados por día; filtro por unidad.</p>
+      <div class="relative w-[380px]" data-picker="desembarques"></div>
+      <div class="h-[430px]"></div>
+    </section>
+    <section class="rounded-xl border bg-white p-5">
+      <p class="font-medium">Choferes <span class="text-xs font-normal text-muted-foreground">· varios</span></p>
+      <p class="mb-3 text-xs text-muted-foreground">Historial, salidas, traslados, devoluciones. Los elegidos se ven en el botón (sin la fila de etiquetas debajo).</p>
+      <div class="relative w-[300px]" data-picker="choferes"></div>
+      <div class="h-[430px]"></div>
+    </section>
+    <section class="rounded-xl border bg-white p-5">
+      <p class="font-medium">Vehículos</p>
+      <p class="mb-3 text-xs text-muted-foreground">Salidas, desembarques, traslados, gastos. Filtro por tipo; los inactivos se ven pero no se eligen. El detalle queda en una sola línea.</p>
+      <div class="relative w-[340px]" data-picker="vehiculos"></div>
+      <div class="h-[430px]"></div>
+    </section>
+    <section class="rounded-xl border bg-white p-5 lg:col-span-2">
+      <p class="font-medium">Rutas del catálogo <span class="text-xs font-normal text-muted-foreground">· varias</span></p>
+      <p class="mb-3 text-xs text-muted-foreground">Formulario de salida a ruta y salida de bodega. Igual que choferes.</p>
+      <div class="relative w-[300px]" data-picker="rutas"></div>
+      <div class="h-[400px]"></div>
+    </section>
+  </div>
+</div>
+
+<script>
+const TODAY = "2026-12-16"
+const DOW=["Dom","Lun","Mar","Mié","Jue","Vie","Sáb"], MON=["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"]
+const D = k => { const [y,m,d]=k.split("-").map(Number); return new Date(y,m-1,d) }
+const short = k => `${D(k).getDate()} ${MON[D(k).getMonth()]}`
+const heading = k => { const d=D(k), diff=Math.round((D(TODAY)-d)/864e5), b=`${DOW[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}`; return diff===0?`Hoy · ${b}`:diff===1?`Ayer · ${b}`:b }
+const norm = s => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"")
+const initials = n => n.split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join("").toUpperCase()
+const bar = (n,max) => `<span class="h-1 w-12 overflow-hidden rounded-full bg-ink-100"><span class="block h-full rounded-full bg-ink-400" style="width:${Math.max(6,n/max*100)}%"></span></span>`
+
+// ---------- datos reales ----------
+const SALIDAS = [
+ ["364767126331","2026-12-16","En progreso","JORGE SALGUERO","PMY-00","DAE-3131",23,6,"CSL Centro"],
+ ["356168179145","2026-12-16","En progreso","ANGEL RUIZ","PMY-03","UW-0606A",36,2,"Cangrejos"],
+ ["776102696646","2026-12-15","En progreso","SAMUEL GAYTAN","PMY-39","DAZ-846A",8,0,"Corredor 1"],
+ ["767650818025","2026-12-15","En progreso","Eleazar Martinez","PMY-15","UW4-286A",6,0,"Caribe"],
+ ["746991326605","2026-12-15","En progreso","ALAN DAVID PERAZA RUIZ","PMY-00","DAE-3131",11,3,"Lomas del sol"],
+ ["713132538960","2026-12-15","Completada","ANGEL RUIZ","PMY-03","UW-0606A",18,0,"Cangrejos"],
+ ["710153947666","2026-12-15","Completada","JORGE SALGUERO","PMY-00","DAE-3131",20,0,"CSL Centro"],
+ ["680581491582","2026-12-15","Completada","ANGEL RUIZ","PMY-03","UW-0606A",20,0,"Brisas"],
+ ["677324457347","2026-12-15","En progreso","Eleazar Martinez","PMY-15","UW4-286A",37,1,"Gastelum"],
+ ["605740031612","2026-12-15","En progreso","JOSE WENCESLAO BELTRAN","PMY-46","VF-9574A",72,0,"F2 (1)"],
+ ["543627783607","2026-12-15","Completada","SAMUEL GAYTAN","PMY-39","DAZ-846A",77,5,"Corredor 1"],
+ ["528898299957","2026-12-15","En progreso","ALAN DAVID PERAZA RUIZ","PMY-000","VE-45105",47,1,"Lomas del sol"],
+ ["525103927859","2026-12-15","Cancelada","Jorge Luis Vega Hernandez","PMY-14","CZF-460A",10,11,"SJC Centro Magisterial"],
+].map(([id,date,status,driver,code,plate,n,f2,route])=>({id,date,status,driver,code,plate,n,f2,route}))
+const DESEMB = [
+ ["702173117094","2026-12-15","PMY-23","FRIGHTLINER",87],["674508792882","2026-12-15","PMY-23","FRIGHTLINER",222],
+ ["821123156157","2026-12-14","PMY-39","NISSAN-URVAN",117],["797725779689","2026-12-14","PMY-23","FRIGHTLINER",157],
+ ["157575683216","2026-12-12","PMY-23","FRIGHTLINER",290],["888178171832","2026-12-12","PMY-23","FRIGHTLINER",38],
+ ["303922328033","2026-12-11","PMY-23","FRIGHTLINER",370],["572418746244","2026-12-10","PMY-39","NISSAN-URVAN",8],
+ ["470417643226","2026-12-10","PMY-23","FRIGHTLINER",341],["737300632649","2026-12-09","PMY-39","ALDAMA",8],
+ ["617180046211","2026-12-09","PMY-23","FRIGHTLINER",356],["799139007548","2026-12-08","PMY-23","FRIGHTLINER",400],
+ ["698269961801","2026-12-08","PMY-00","COMISIONISTA",124],["846104302282","2026-12-07","PMY-23","FRIGHTLINER",114],
+].map(([id,date,code,name,n])=>({id,date,code,name,n}))
+const CHOFERES = ["ALAN DAVID PERAZA RUIZ","Alberto Gutierrez","Andres Cuamatzi","ANGEL RUIZ","CARLOS ALBERTO NUNI RODRIGUEZ","Cristian Ruiz","Eleazar Martinez","Fernando Salazar SR","Jorge Luis Vega Hernandez","JORGE SALGUERO","JOSE ROJO","JOSE WENCESLAO BELTRAN","Julio Balsi mora","Manuel Castro","Marisol Villegas","Raquel Aguirre","SAMUEL GAYTAN"].map((name,i)=>({id:"d"+i,name}))
+// Vehículos: códigos, nombres y placas reales; tipo y capacidad ilustrativos.
+const VEHICULOS = [
+ ["PMY-00","COMISIONISTA","DAE-3131","VAN",120,true],["PMY-000","NISSAN URVAN","VE-45105","VAN",150,true],
+ ["PMY-03","PMY 03","UW-0606A","VAN",150,true],["PMY-14","URVAN","CZF-460A","VAN",150,true],
+ ["PMY-15","TORNADO VAN","UW4-286A","VAN",90,true],["PMY-23","FRIGHTLINER","—","CAJA_LARGA",900,true],
+ ["PMY-39","NISSAN-URVAN","DAZ-846A","VAN",150,true],["PMY-41","ALDAMA","—","3/4",400,false],
+ ["PMY-46","PMY-PANEL","VF-9574A","RABON",500,true],
+].map(([code,name,plate,type,cap,active])=>({id:code,code,name,plate,type,cap,active}))
+const RUTAS = ["Brisas","Cangrejos","Caribe","Corredor 1","CSL Centro","F2 (1)","Gastelum","Lomas del sol","SJC Centro Magisterial"].map((name,i)=>({id:"r"+i,name,code:["BRI","CAN","CAR","COR1","CSL","F2-1","GAS","LDS","SJC-CM"][i]}))
+
+const STATUS_DOT = { "En progreso":"bg-sky-500", "Completada":"bg-emerald-500", "Cancelada":"bg-red-500", "Pendiente":"bg-amber-500" }
+const TYPE_L = { VAN:"Van", RABON:"Rabón", "3/4":"3/4", CAJA_LARGA:"Caja larga" }
+
+const CONFIG = {
+  salidas: {
+    data: SALIDAS, multi:false, compact:true, width:500, placeholder:"Seleccionar salida a ruta…", icon:"truck", search:"Número, chofer, unidad o ruta…",
+    initial:["356168179145"], group: d=>d.date, groupHead: (k,items)=>`${heading(k)}<span class="tnum">${items.length} · ${items.reduce((a,x)=>a+x.n+x.f2,0)} paq.</span>`,
+    text: d=>`${d.id} ${d.driver} ${d.code} ${d.plate} ${d.route} ${d.status}`,
+    pills: { key:d=>d.status, label:k=>k },
+    trigger: d=>`<i data-lucide="truck" class="h-4 w-4 shrink-0 text-muted-foreground"></i><span class="font-medium tnum">${d.id}</span><span class="truncate text-xs text-muted-foreground">${d.driver} · ${d.code}</span>`,
+    row: (d,max)=>`<span class="h-2 w-2 shrink-0 rounded-full ${STATUS_DOT[d.status]}" title="${d.status}"></span>
+      <span class="w-[104px] font-medium tnum">${d.id}</span>
+      <span class="min-w-0 flex-1"><span class="block truncate">${d.driver}</span><span class="block truncate text-[11px] text-muted-foreground">${d.code} · ${d.plate} · ${d.route}</span></span>
+      <span class="w-20 text-right text-xs tnum">${d.n} paq.${d.f2?`<span class="block text-[11px] text-emerald-700">+${d.f2} F2</span>`:""}</span>`,
+    max: d=>d.n,
+  },
+  desembarques: {
+    data: DESEMB, multi:false, compact:true, width:460, placeholder:"Seleccionar desembarque…", icon:"package-check", search:"Número, unidad o paquetes…",
+    initial:["674508792882"], group: d=>d.date, groupHead:(k,items)=>`${heading(k)}<span class="tnum">${items.length} · ${items.reduce((a,x)=>a+x.n,0)} paq.</span>`,
+    text: d=>`${d.id} ${d.code} ${d.name} ${d.n}`,
+    pills: { key:d=>d.code, label:k=>k },
+    trigger: d=>`<i data-lucide="package-check" class="h-4 w-4 shrink-0 text-muted-foreground"></i><span class="font-medium tnum">${d.id}</span><span class="truncate text-xs text-muted-foreground">${d.code} · ${short(d.date)} · ${d.n} paq.</span>`,
+    row: (d,max)=>`<span class="w-[104px] font-medium tnum">${d.id}</span>
+      <span class="flex min-w-0 flex-1 items-center gap-1.5 text-xs text-ink-600"><i data-lucide="truck" class="h-3.5 w-3.5 text-ink-400"></i><b class="whitespace-nowrap font-medium">${d.code}</b><span class="truncate">${d.name}</span></span>
+      <span class="ml-auto flex items-center gap-2">${bar(d.n,max)}<span class="w-14 text-right text-xs tnum">${d.n} paq.</span></span>`,
+    max: d=>d.n,
+  },
+  choferes: {
+    data: CHOFERES, multi:true, compact:false, width:340, placeholder:"Seleccionar choferes…", icon:"user", search:"Buscar chofer…",
+    initial:["d3","d16"],
+    text: d=>d.name,
+    trigger: (sel)=>`<i data-lucide="users" class="h-4 w-4 shrink-0 text-muted-foreground"></i>${
+      sel.length===1?`<span class="truncate">${sel[0].name}</span>`
+      :`<span class="truncate">${sel.slice(0,2).map(s=>s.name.split(" ")[0]).join(", ")}</span>${sel.length>2?`<span class="rounded bg-ink-100 px-1.5 text-[11px] tnum">+${sel.length-2}</span>`:""}<span class="ml-1 rounded-full bg-foreground px-1.5 text-[11px] text-white tnum">${sel.length}</span>`}`,
+    row: d=>`<span class="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-ink-100 text-[10px] font-semibold text-ink-600">${initials(d.name)}</span><span class="truncate">${d.name}</span>`,
+  },
+  vehiculos: {
+    data: VEHICULOS, multi:false, compact:false, width:440, placeholder:"Seleccionar unidad…", icon:"truck", search:"Código, nombre o placas…",
+    initial:["PMY-39"], detail:true,
+    text: d=>`${d.code} ${d.name} ${d.plate} ${TYPE_L[d.type]}`,
+    pills: { key:d=>d.type, label:k=>TYPE_L[k] },
+    disabled: d=>!d.active,
+    trigger: d=>`<i data-lucide="truck" class="h-4 w-4 shrink-0 text-muted-foreground"></i><span class="font-medium">${d.code}</span><span class="truncate text-xs text-muted-foreground">${d.name} · ${d.plate}</span>`,
+    row: (d,max)=>`<span class="w-[72px] shrink-0 whitespace-nowrap font-medium">${d.code}</span>
+      <span class="min-w-0 flex-1"><span class="block truncate">${d.name}</span><span class="block text-[11px] text-muted-foreground">${d.plate} · ${TYPE_L[d.type]}</span></span>
+      ${d.active?`<span class="flex items-center gap-2">${bar(d.cap,max)}<span class="w-14 text-right text-xs tnum">${d.cap} paq.</span></span>`:`<span class="rounded bg-ink-100 px-1.5 py-0.5 text-[11px] text-ink-500">No disponible</span>`}`,
+    max: d=>d.cap,
+  },
+  rutas: {
+    data: RUTAS, multi:true, compact:false, width:320, placeholder:"Seleccionar rutas…", icon:"map-pin", search:"Buscar ruta…",
+    initial:["r1"],
+    text: d=>`${d.name} ${d.code}`,
+    trigger: (sel)=>`<i data-lucide="map-pin" class="h-4 w-4 shrink-0 text-muted-foreground"></i>${sel.length===1?`<span class="truncate">${sel[0].name}</span>`:`<span class="truncate">${sel.slice(0,2).map(s=>s.name).join(", ")}</span>${sel.length>2?`<span class="rounded bg-ink-100 px-1.5 text-[11px] tnum">+${sel.length-2}</span>`:""}<span class="ml-1 rounded-full bg-foreground px-1.5 text-[11px] text-white tnum">${sel.length}</span>`}`,
+    row: d=>`<i data-lucide="map-pin" class="h-3.5 w-3.5 shrink-0 text-ink-400"></i><span class="truncate">${d.name}</span><span class="ml-auto text-[11px] text-muted-foreground">${d.code}</span>`,
+  },
+}
+
+function mount(host){
+  const c = CONFIG[host.dataset.picker]
+  let sel = [...c.initial], open=false, q="", pill="all", kb=0
+  const max = c.max ? Math.max(...c.data.map(c.max)) : 1
+  host.innerHTML = `
+    <button type="button" class="trigger flex w-full items-center gap-2 rounded-md border bg-white px-3 text-left text-sm hover:bg-ink-50 ${c.compact?"h-9":"h-10"}"></button>
+    <div class="detail"></div>
+    <div class="pop absolute left-0 top-10 z-20 hidden overflow-hidden rounded-lg border bg-white shadow-lg" style="width:${c.width}px">
+      <div class="flex items-center gap-2 border-b px-3"><i data-lucide="search" class="h-4 w-4 text-muted-foreground"></i><input class="h-10 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" placeholder="${c.search}" /></div>
+      <div class="pills flex flex-wrap items-center gap-1 border-b px-3 py-2"></div>
+      <div class="list scroll-soft max-h-[340px] overflow-y-auto py-1"></div>
+      <div class="flex items-center justify-between border-t bg-ink-50 px-3 py-2 text-[11px] text-muted-foreground"><span class="count"></span><span class="whitespace-nowrap">↑ ↓ · Enter · Esc</span></div>
+    </div>`
+  const $=s=>host.querySelector(s), trigger=$(".trigger"), pop=$(".pop"), input=$("input"), list=$(".list")
+  const rows = () => c.data.filter(d => (pill==="all" || !c.pills || c.pills.key(d)===pill) && norm(c.text(d)).includes(norm(q)))
+  const selected = () => c.data.filter(d=>sel.includes(d.id))
+
+  function renderTrigger(){
+    const s=selected()
+    trigger.innerHTML = (s.length ? (c.multi ? c.trigger(s) : c.trigger(s[0])) : `<i data-lucide="${c.icon}" class="h-4 w-4 shrink-0 text-muted-foreground"></i><span class="text-muted-foreground">${c.placeholder}</span>`) + `<i data-lucide="chevron-down" class="ml-auto h-4 w-4 shrink-0 opacity-50"></i>`
+    if(c.detail){ const d=s[0]; $(".detail").innerHTML = d?`<p class="mt-1.5 text-xs text-muted-foreground">${TYPE_L[d.type]} · Placas ${d.plate} · Capacidad ${d.cap} paq.</p>`:"" }
+    lucide.createIcons()
+  }
+  function renderPills(){
+    const box=$(".pills")
+    if(c.multi){
+      const vis=rows()
+      box.innerHTML = `<span class="text-xs text-muted-foreground tnum">${sel.length} elegido${sel.length===1?"":"s"}</span><span class="ml-auto flex gap-1"><button data-a="all" class="rounded px-2 py-0.5 text-xs text-ink-600 hover:bg-ink-100">Elegir ${q?"estos":"todos"} (${vis.length})</button><button data-a="none" class="rounded px-2 py-0.5 text-xs text-ink-600 hover:bg-ink-100" ${sel.length?"":"disabled"}>Limpiar</button></span>`
+      return
+    }
+    const counts={}; c.data.forEach(d=>{const k=c.pills.key(d); counts[k]=(counts[k]||0)+1})
+    box.innerHTML = [["all","Todos",c.data.length],...Object.entries(counts).map(([k,n])=>[k,c.pills.label(k),n])].map(([k,l,n])=>`<button data-p="${k}" class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs ${pill===k?"border-foreground bg-foreground text-white":"text-muted-foreground hover:text-foreground"}">${l}<span class="tnum opacity-70">${n}</span></button>`).join("")
+  }
+  function renderList(){
+    const r=rows(); kb=Math.min(kb,Math.max(r.length-1,0))
+    let html="", last=null
+    r.forEach((d,i)=>{
+      if(c.group){ const g=c.group(d); if(g!==last){ last=g; html+=`<div class="sticky top-0 z-10 flex justify-between bg-white/95 px-3 pb-1 pt-2.5 text-[11px] font-medium text-muted-foreground backdrop-blur">${c.groupHead(g,r.filter(x=>c.group(x)===g)).replace("<span","</span><span").replace(/^/,"<span>")}</div>` } }
+      const on=sel.includes(d.id), off=c.disabled?.(d)
+      const mark = c.multi
+        ? `<span class="grid h-4 w-4 shrink-0 place-items-center rounded border ${on?"border-primary bg-primary text-white":"border-ink-300"}">${on?'<i data-lucide="check" class="h-3 w-3"></i>':""}</span>`
+        : `<i data-lucide="check" class="h-4 w-4 shrink-0 text-primary ${on?"":"invisible"}"></i>`
+      html+=`<div data-id="${d.id}" data-i="${i}" class="opt ${on&&!c.multi?"sel":""} ${i===kb?"kb":""} ${off?"off":""} mx-1 flex cursor-pointer items-center gap-3 rounded-md px-2 py-1.5 text-sm">${mark}${c.row(d,max)}</div>`
+    })
+    list.innerHTML = html || `<p class="px-3 py-8 text-center text-sm text-muted-foreground">Nada coincide con "${q}".</p>`
+    $(".count").textContent = `${r.length} de ${c.data.length}`
+    lucide.createIcons(); list.querySelector(".kb")?.scrollIntoView({block:"nearest"})
+  }
+  const render=()=>{renderPills();renderList()}
+  const setOpen=v=>{open=v;pop.classList.toggle("hidden",!v);if(v){kb=0;render();input.focus()}}
+  const toggle=id=>{ const d=c.data.find(x=>x.id===id); if(c.disabled?.(d)) return
+    if(c.multi){ sel = sel.includes(id)?sel.filter(x=>x!==id):[...sel,id]; renderTrigger(); render() }
+    else { sel=[id]; renderTrigger(); setOpen(false); trigger.focus() } }
+  trigger.onclick=()=>setOpen(!open)
+  input.oninput=e=>{q=e.target.value;kb=0;render()}
+  $(".pills").onclick=e=>{ const p=e.target.closest("[data-p]"), a=e.target.closest("[data-a]")
+    if(p){pill=p.dataset.p;kb=0;render()}
+    if(a){ sel = a.dataset.a==="none"?[]:[...new Set([...sel,...rows().map(d=>d.id)])]; renderTrigger(); render() } }
+  list.onclick=e=>{const o=e.target.closest(".opt"); if(o) toggle(o.dataset.id)}
+  input.onkeydown=e=>{const r=rows()
+    if(e.key==="ArrowDown"){e.preventDefault();kb=Math.min(kb+1,r.length-1);renderList()}
+    else if(e.key==="ArrowUp"){e.preventDefault();kb=Math.max(kb-1,0);renderList()}
+    else if(e.key==="Enter"&&r[kb]) toggle(r[kb].id)
+    else if(e.key==="Escape"){setOpen(false);trigger.focus()}}
+  document.addEventListener("mousedown",e=>{if(open&&!host.contains(e.target))setOpen(false)})
+  renderTrigger()
+  setTimeout(()=>setOpen(true),300)
+}
+document.querySelectorAll("[data-picker]").forEach(mount)
+// Solo uno abierto a la vez al interactuar; al cargar se abren todos para comparar.
+lucide.createIcons()
+</script>
+</body>
+</html>

@@ -1,7 +1,7 @@
 "use client"
 
-import { useState, useEffect } from "react"
-import { Check, ChevronsUpDown, Truck } from "lucide-react"
+import { useState, useEffect, useMemo } from "react"
+import { Check, ChevronDown, Truck } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import {
@@ -17,7 +17,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover"
-import { Badge } from "@/components/ui/badge"
+import { FilterPills, PickerFooter, SizeBar, norm } from "./picker-kit"
 import { VehicleStatus, VehicleTypeEnum, type Vehicles } from "@/lib/types"
 import { useAuthStore } from "@/store/auth.store"
 import { getVehiclesBySucursalId } from "@/lib/services/vehicles"
@@ -32,20 +32,17 @@ interface UnidadSelectorProps {
   compact?: boolean
 }
 
-const getVehicleIcon = (type: Vehicles["type"]) => {
-  switch (type) {
-    case VehicleTypeEnum.VAN:
-      return "🚐"
-    case VehicleTypeEnum.RABON:
-      return "🚛"
-    case VehicleTypeEnum["3/4"]:
-      return "🚚"
-    case VehicleTypeEnum.CAJA_LARGA:
-      return "🛻"
-    default:
-      return "🚗"
-  }
+const TYPE_LABEL: Record<string, string> = {
+  [VehicleTypeEnum.VAN]: "Van",
+  [VehicleTypeEnum.CAMIONETA]: "Camioneta",
+  [VehicleTypeEnum.RABON]: "Rabón",
+  [VehicleTypeEnum["3/4"]]: "3/4",
+  [VehicleTypeEnum.URBAN]: "Urban",
+  [VehicleTypeEnum.CAJA_LARGA]: "Caja larga",
 }
+const typeLabel = (t?: string) => (t ? TYPE_LABEL[t] ?? t.charAt(0).toUpperCase() + t.slice(1) : "Sin tipo")
+const isAvailable = (u: Vehicles) => u.status !== VehicleStatus.INACTIVE
+const statusLabel = (s?: string) => (s === VehicleStatus.INACTIVE ? "Inactiva" : s === VehicleStatus.OUT_OF_SERVICE ? "Fuera de servicio" : s === VehicleStatus.MAINTENANCE ? "En mantenimiento" : "")
 
 export function UnidadSelector({
   selectedUnidad,
@@ -114,115 +111,93 @@ export function UnidadSelector({
   // Determinar si hay unidad seleccionada válida
   const hasValidSelection = selectedUnidad && selectedUnidad.id && selectedUnidadData;
 
+  const [query, setQuery] = useState("")
+  const [type, setType] = useState("all")
+  const max = useMemo(() => Math.max(1, ...unidades.map((u) => u?.capacity || 0)), [unidades])
+  const visible = useMemo(() => {
+    const q = norm(query.trim())
+    return unidades
+      .filter(Boolean)
+      .filter((u) => type === "all" || u.type === type)
+      .filter((u) => !q || norm(`${u.code} ${u.name} ${u.plateNumber} ${typeLabel(u.type)}`).includes(q))
+      .sort((a, b) => Number(isAvailable(b)) - Number(isAvailable(a)) || (a.code || "").localeCompare(b.code || "", "es", { numeric: true }))
+  }, [unidades, query, type])
+
+  const sel = hasValidSelection ? selectedUnidadData : undefined
+  const detail = sel ? [typeLabel(sel.type), sel.plateNumber && `Placas ${sel.plateNumber}`, sel.capacity != null && `Capacidad ${sel.capacity} paq.`, sel.kms != null && `${Number(sel.kms).toLocaleString("es-MX")} km`].filter(Boolean).join(" · ") : ""
+
   return (
-    <div className="space-y-2">
-      <Popover open={open} onOpenChange={setOpen} modal={isInsideModal}>
+    <div className="space-y-1.5">
+      <Popover open={open} onOpenChange={(o) => { setOpen(o); if (!o) setQuery("") }} modal={isInsideModal}>
         <PopoverTrigger asChild>
           <Button
             variant="outline"
             role="combobox"
             aria-expanded={open}
-            className="w-full justify-between bg-transparent"
-            title={compact && hasValidSelection ? `Placa: ${selectedUnidadData.plateNumber} · Capacidad: ${selectedUnidadData.capacity} paquetes` : undefined}
+            className="h-9 w-full justify-start gap-2 bg-transparent px-3 font-normal"
+            title={compact && sel ? detail : undefined}
             disabled={disabled || isLoading || !effectiveSubsidiaryId}
           >
-            <div className="flex items-center gap-2">
-              <Truck className="h-4 w-4" />
-              {!effectiveSubsidiaryId
-                ? "Selecciona una sucursal primero"
-                : !hasValidSelection
-                ? "Seleccionar unidad..."
-                : `${selectedUnidadData.name} • ${selectedUnidadData.code}`}
-            </div>
-            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+            <Truck className="h-4 w-4 shrink-0 text-muted-foreground" />
+            {sel ? (
+              <>
+                <span className="font-medium">{sel.code || sel.name}</span>
+                <span className="min-w-0 truncate text-xs text-muted-foreground">{[sel.code ? sel.name : null, sel.plateNumber].filter(Boolean).join(" · ")}</span>
+              </>
+            ) : (
+              <span className="truncate text-muted-foreground">
+                {!effectiveSubsidiaryId ? "Selecciona una sucursal primero" : isLoading ? "Cargando unidades…" : "Seleccionar unidad…"}
+              </span>
+            )}
+            <ChevronDown className="ml-auto h-4 w-4 shrink-0 opacity-50" />
           </Button>
         </PopoverTrigger>
 
-        <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0">
-          <Command>
-            <CommandInput placeholder="Buscar unidad..." />
-            {/* ✅ CORRECCIÓN: Dejamos el max-h solo en el CommandList */}
-            <CommandList className="max-h-64">
+        <PopoverContent className="w-[max(var(--radix-popover-trigger-width),420px)] p-0" align="start">
+          <Command shouldFilter={false} loop>
+            <CommandInput placeholder="Código, nombre o placas…" value={query} onValueChange={setQuery} />
+            <FilterPills items={unidades.filter(Boolean)} keyOf={(u) => u.type} labelOf={typeLabel} value={type} onChange={setType} />
+            <CommandList className="max-h-[340px]">
               <CommandEmpty>
-                {!effectiveSubsidiaryId 
-                  ? "Selecciona una sucursal primero" 
-                  : "No se encontraron unidades."}
+                {!effectiveSubsidiaryId ? "Selecciona una sucursal primero" : query ? `Ninguna unidad coincide con "${query}".` : "No hay unidades."}
               </CommandEmpty>
-              {/* ✅ CORRECCIÓN: CommandGroup limpio, sin overflow manual */}
               <CommandGroup>
-                {unidades.map((unidad) => {
-                  if (!unidad) return null
-                  const commandValue = unidad.name || unidad.id || ""
-                  const isDisponible = unidad.status !== VehicleStatus.INACTIVE
-
+                {visible.map((unidad) => {
+                  const ok = isAvailable(unidad)
+                  const on = !!sel && sel.id === unidad.id
                   return (
                     <CommandItem
                       key={unidad.id}
-                      value={commandValue}
+                      value={unidad.id || unidad.code}
                       onSelect={() => unidad.id && handleSelect(unidad.id)}
-                      disabled={!isDisponible}
+                      disabled={!ok}
+                      className={cn("gap-3 px-2 py-1.5", on && "bg-red-50 data-[selected=true]:bg-red-100")}
                     >
-                      <Check
-                        className={cn(
-                          "mr-2 h-4 w-4",
-                          hasValidSelection && selectedUnidad.id === unidad.id ? "opacity-100" : "opacity-0"
-                        )}
-                      />
-                      <div className="flex items-center justify-between w-full">
-                        <div className="flex items-center gap-2">
-                          <span className="text-lg">{getVehicleIcon(unidad.type)}</span>
-                          <div className="flex flex-col">
-                            <span className={cn("font-medium", !isDisponible && "text-muted-foreground")}>
-                              {unidad.name} • {unidad.code}
-                            </span>
-                            <span className="text-sm text-muted-foreground">
-                              {unidad.plateNumber} • Capacidad: {unidad.capacity} paquetes
-                            </span>
-                          </div>
-                        </div>
-                        <div className="flex flex-col items-end gap-1">
-                          <Badge variant={isDisponible ? "default" : "secondary"} className="text-xs">
-                            {isDisponible ? "Disponible" : "No disponible"}
-                          </Badge>
-                          <Badge variant="outline" className="text-xs">
-                            {unidad.type.toLocaleUpperCase()}
-                          </Badge>
-                        </div>
-                      </div>
+                      <Check className={cn("h-4 w-4 shrink-0 text-primary", on ? "opacity-100" : "opacity-0")} />
+                      <span className="w-[72px] shrink-0 whitespace-nowrap font-medium">{unidad.code || "—"}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate">{unidad.name}</span>
+                        <span className="block truncate text-[11px] text-muted-foreground">{[unidad.plateNumber, typeLabel(unidad.type)].filter(Boolean).join(" · ")}</span>
+                      </span>
+                      {ok ? (
+                        <span className="flex shrink-0 items-center gap-2">
+                          <SizeBar value={unidad.capacity} max={max} />
+                          <span className="w-16 whitespace-nowrap text-right text-xs tabular-nums">{unidad.capacity} paq.</span>
+                        </span>
+                      ) : (
+                        <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">{statusLabel(unidad.status) || "No disponible"}</span>
+                      )}
                     </CommandItem>
                   )
                 })}
               </CommandGroup>
             </CommandList>
+            <PickerFooter shown={visible.length} total={unidades.filter(Boolean).length} noun="unidades" />
           </Command>
         </PopoverContent>
       </Popover>
 
-      {hasValidSelection && !compact && (
-        <div className="bg-muted p-3 rounded-lg">
-          <div className="flex items-center gap-2 mb-2">
-            <span className="text-lg">{getVehicleIcon(selectedUnidadData.type)}</span>
-            <span className="font-medium">
-              {selectedUnidadData.name} • {selectedUnidadData.code}
-            </span>
-            <Badge variant="outline" className="text-xs">
-              {selectedUnidadData.type.toLocaleUpperCase()}
-            </Badge>
-          </div>
-          <div className="text-sm text-muted-foreground">
-            <div>Placa: {selectedUnidadData.plateNumber}</div>
-            <div>Kms: {selectedUnidadData.kms}</div>
-            <div>Capacidad: {selectedUnidadData.capacity} paquetes</div>
-          </div>
-        </div>
-      )}
-
-      {/* Debug info (opcional, solo en desarrollo) */}
-      {process.env.NODE_ENV === 'development' && !compact && (
-        <div className="text-xs text-muted-foreground mt-1">
-          Sucursal: {effectiveSubsidiaryId ? effectiveSubsidiaryId.substring(0, 8) + "..." : "No seleccionada"}
-        </div>
-      )}
+      {sel && !compact && <p className="px-1 text-xs text-muted-foreground">{detail}</p>}
     </div>
   )
 }

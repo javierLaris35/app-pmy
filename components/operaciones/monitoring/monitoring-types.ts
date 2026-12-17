@@ -19,7 +19,8 @@ export interface MonitoringInfo {
     recipientPhone: string
     recipientZip: string
     shipmentType: ShipmentType
-    daysInWarehouse: string
+    // El backend lo envía con H mayúscula.
+    daysInWareHouse: number | string
     lastEventDate: string
     dexCode: string
   }
@@ -30,7 +31,7 @@ export interface MonitoringInfo {
     status: string
     driver: any
     route?: string
-    vehicle: { name: string; plateNumber: string }
+    vehicle: { code?: string | null; name: string; plateNumber: string }
     subsidiary: { id: string; name: string }
   }
 }
