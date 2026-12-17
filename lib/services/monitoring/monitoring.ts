@@ -18,7 +18,6 @@ const getPackageDispatchs = async(subsidiaryId: string) => {
 }
 
 const getInfoFromPackageDispatch = async(packageDispatchId: string) => {
-    console.log("🚀 ~ getInfoFromPackageDispatch ~ packageDispatchId:", packageDispatchId)
     const response = await axiosConfig.get(`${url}/package-dispatch-info/${packageDispatchId}`);
     return response.data;
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import {
   getConsolidateds,
   getInfoFromPackageDispatch,
@@ -14,31 +14,33 @@ import {
 } from "@/lib/services/monitoring/monitoring"
 import { useAuthStore } from "@/store/auth.store"
 import { Driver } from "@/lib/types"
+import { toast } from "@/lib/toast"
 import { type Consolidado } from "../../consolidated/consolidated-select"
 import { type Desembarque } from "../../unloading/unloading-select"
 import { type Ruta } from "@/components/package-dispatch/package-dispatch-select"
 import { MonitoringInfo } from "../monitoring-types"
+import { rangeFor, type DateRangeFilter } from "../monitoring-dates"
 
-export type DateRangeFilter = "day" | "week" | "month" | "custom"
+export type { DateRangeFilter }
 
 /**
- * Encapsula TODO el estado y los flujos de datos del monitoreo:
- * selección operativa (consolidado/desembarque/ruta), búsqueda analítica
- * (chofer/fechas), carga de dropdowns y el flujo cached-first + refresh
- * en segundo plano contra FedEx (chip "Actualizando… / Actualizado HH:mm").
+ * Estado y flujos de datos del monitoreo:
+ * selección operativa (consolidado/desembarque/ruta), búsqueda de historial
+ * (chofer/fechas, en días de Hermosillo), carga de selectores y el flujo
+ * "lo guardado primero, FedEx en segundo plano".
+ *
+ * Cada carga lleva un número de petición: si el usuario cambia de selección
+ * antes de que termine, la respuesta vieja se descarta (no pisa la nueva).
  */
 export function useMonitoringData() {
   const user = useAuthStore((s) => s.user)
 
-  // Estado para separar búsqueda En Vivo vs Histórica
   const [isHistoryMode, setIsHistoryMode] = useState(false)
 
-  // Filtros Operativos (En vivo)
   const [selectedConsolidado, setSelectedConsolidado] = useState<string>("")
   const [selectedDesembarque, setSelectedDesembarque] = useState<string>("")
   const [selectedRuta, setSelectedRuta] = useState<string>("")
 
-  // Filtros Históricos (Analítica)
   const [selectedRepartidores, setSelectedRepartidores] = useState<Driver[]>([])
   const [dateRangeFilter, setDateRangeFilter] = useState<DateRangeFilter>("day")
   const [manualStartDate, setManualStartDate] = useState<string>("")
@@ -51,14 +53,16 @@ export function useMonitoringData() {
 
   const [isLoading, setIsLoading] = useState(false)
   const [isRefreshing, setIsRefreshing] = useState(false)
-  // Marca de la última actualización contra FedEx (para mostrar "actualizado hace…").
   const [lastUpdatedAt, setLastUpdatedAt] = useState<Date | null>(null)
   const [selectedSubsidiaryId, setSelectedSubsidiaryId] = useState<string | null>(null)
 
   const effectiveSubsidiaryId = selectedSubsidiaryId || user?.subsidiary?.id
 
+  // Número de la petición vigente: las respuestas de peticiones anteriores se ignoran.
+  const requestSeq = useRef(0)
+
   const fetchInitialData = async () => {
-    setIsLoading(true)
+    if (!effectiveSubsidiaryId) return
     try {
       const [consolidatedData, unloadingsData, packageDispathData] = await Promise.all([
         getConsolidateds(effectiveSubsidiaryId),
@@ -68,10 +72,11 @@ export function useMonitoringData() {
       setConsolidateds(consolidatedData || [])
       setUnloadings(unloadingsData || [])
       setPackageDispatchs(packageDispathData || [])
-    } catch (error) { console.error("Error fetching initial data:", error) } finally { setIsLoading(false) }
+    } catch {
+      toast.error("No se pudieron cargar consolidados, desembarques y rutas")
+    }
   }
 
-  /** Trae la info del grupo seleccionado (rápido, datos ya guardados). */
   const fetchGroupInfo = async (): Promise<MonitoringInfo[]> => {
     if (selectedRuta) return await getInfoFromPackageDispatch(selectedRuta)
     if (selectedConsolidado) return await getInfoFromConsolidated(selectedConsolidado)
@@ -79,127 +84,123 @@ export function useMonitoringData() {
     return []
   }
 
-  /** Dispara la actualización contra FedEx del grupo seleccionado. */
   const refreshGroupFromFedex = async (): Promise<void> => {
     if (selectedRuta) await updateDataFromFedexByPackageDispatchId(selectedRuta)
     else if (selectedConsolidado) await updateDataFromFedexByConsolidatedId(selectedConsolidado)
     else if (selectedDesembarque) await updateDataFromFedexByUnloadingId(selectedDesembarque)
   }
 
-  // Fetch para Filtros Operativos (En Vivo).
-  // Estrategia: mostrar de inmediato lo ya guardado (sin pantalla en blanco) y
-  // LUEGO refrescar contra FedEx en segundo plano para ver lo más nuevo.
+  /** Muestra lo guardado de inmediato y luego actualiza contra FedEx sin bloquear la vista. */
   const fetchPackagesData = async () => {
-    // Si estamos en modo historia o no hay filtros vivos, limpiar y salir.
+    const seq = ++requestSeq.current
     if (isHistoryMode || (!selectedRuta && !selectedConsolidado && !selectedDesembarque)) {
-      if (!isHistoryMode) setPackages([]);
+      if (!isHistoryMode) setPackages([])
       return
     }
 
-    // 1. Pintar de inmediato lo que ya hay (datos de la última hora).
     setIsLoading(true)
     try {
-      setPackages(await fetchGroupInfo())
-    } catch (error) {
-      console.error("Error obteniendo paquetes:", error); setPackages([])
-    } finally { setIsLoading(false) }
+      const data = await fetchGroupInfo()
+      if (seq !== requestSeq.current) return
+      setPackages(data || [])
+    } catch {
+      if (seq !== requestSeq.current) return
+      setPackages([])
+      toast.error("No se pudieron cargar los paquetes de la selección")
+    } finally {
+      if (seq === requestSeq.current) setIsLoading(false)
+    }
 
-    // 2. Refrescar contra FedEx en segundo plano y re-pintar (no bloquea la vista).
     setIsRefreshing(true)
     try {
       await refreshGroupFromFedex()
-      setPackages(await fetchGroupInfo())
+      if (seq !== requestSeq.current) return
+      const data = await fetchGroupInfo()
+      if (seq !== requestSeq.current) return
+      setPackages(data || [])
       setLastUpdatedAt(new Date())
-    } catch (error) {
-      console.error("Error actualizando desde FedEx:", error)
-    } finally { setIsRefreshing(false) }
+    } catch {
+      if (seq === requestSeq.current) toast.warning("FedEx no respondió; se muestran los últimos datos guardados")
+    } finally {
+      if (seq === requestSeq.current) setIsRefreshing(false)
+    }
   }
 
-  // Motor Unificado Analítico (Chofer y/o Fecha)
+  /** Búsqueda de historial por chofer y/o rango de fechas (días de Hermosillo). */
   const handleHistorySearch = async () => {
-    setIsHistoryMode(true);
-    setSelectedConsolidado("");
-    setSelectedDesembarque("");
-    setSelectedRuta("");
+    const range = rangeFor(dateRangeFilter, manualStartDate, manualEndDate)
+    if (!range || !effectiveSubsidiaryId) return
 
-    setIsLoading(true);
-
+    const seq = ++requestSeq.current
+    setIsHistoryMode(true)
+    setSelectedConsolidado("")
+    setSelectedDesembarque("")
+    setSelectedRuta("")
+    setIsLoading(true)
     try {
-      let start = new Date();
-      let end = new Date();
-      start.setHours(0, 0, 0, 0);
-      end.setHours(23, 59, 59, 999);
-
-      if (dateRangeFilter === 'week') {
-        const day = start.getDay();
-        const diff = start.getDate() - day + (day === 0 ? -6 : 1);
-        start.setDate(diff);
-        end = new Date(start);
-        end.setDate(start.getDate() + 6);
-        end.setHours(23, 59, 59, 999);
-      } else if (dateRangeFilter === 'month') {
-        start = new Date(start.getFullYear(), start.getMonth(), 1);
-        end = new Date(start.getFullYear(), start.getMonth() + 1, 0, 23, 59, 59, 999);
-      } else if (dateRangeFilter === 'custom') {
-        if (!manualStartDate || !manualEndDate) return;
-        start = new Date(manualStartDate + "T00:00:00");
-        end = new Date(manualEndDate + "T23:59:59");
-      }
-
-      // 1. Determinar qué API usar dependiendo de si hay Chofer o no
-      let rawResponse: any;
-      if (selectedRepartidores.length > 0) {
-        rawResponse = await getPackageDispatchsByDriverAndDateRange(selectedRepartidores[0].id, effectiveSubsidiaryId, start.toISOString(), end.toISOString());
-      } else {
-        rawResponse = await getPackageDispatchsByDateRange(effectiveSubsidiaryId, start.toISOString(), end.toISOString());
-      }
-
-      setPackages(rawResponse || []);
-
-    } catch (error) {
-      console.error("Error crítico en búsqueda histórica:", error);
-      setPackages([]);
+      const data = selectedRepartidores.length > 0
+        ? await getPackageDispatchsByDriverAndDateRange(selectedRepartidores[0].id, effectiveSubsidiaryId, range.start, range.end)
+        : await getPackageDispatchsByDateRange(effectiveSubsidiaryId, range.start, range.end)
+      if (seq !== requestSeq.current) return
+      setPackages(data || [])
+      if (!data?.length) toast.info("No hay salidas a ruta en ese periodo")
+    } catch {
+      if (seq !== requestSeq.current) return
+      setPackages([])
+      toast.error("No se pudo consultar el historial")
     } finally {
-      setIsLoading(false);
+      if (seq === requestSeq.current) setIsLoading(false)
     }
-  };
+  }
 
   const handleRefresh = async () => {
-    setIsRefreshing(true);
-    await fetchInitialData();
-    if (isHistoryMode) await handleHistorySearch(); else await fetchPackagesData();
+    setIsRefreshing(true)
+    await fetchInitialData()
+    if (isHistoryMode) await handleHistorySearch()
+    else await fetchPackagesData()
     setIsRefreshing(false)
   }
 
-  const handleFilterChange = (type: 'consolidado' | 'desembarque' | 'ruta', value: string) => {
-    setIsHistoryMode(false);
-    setSelectedConsolidado(type === 'consolidado' ? value : '');
-    setSelectedDesembarque(type === 'desembarque' ? value : '');
-    setSelectedRuta(type === 'ruta' ? value : '');
-    setSelectedRepartidores([]);
+  const handleFilterChange = (type: "consolidado" | "desembarque" | "ruta", value: string) => {
+    setIsHistoryMode(false)
+    setSelectedConsolidado(type === "consolidado" ? value : "")
+    setSelectedDesembarque(type === "desembarque" ? value : "")
+    setSelectedRuta(type === "ruta" ? value : "")
+    setSelectedRepartidores([])
   }
 
   const clearAllFilters = () => {
-    setIsHistoryMode(false);
-    setSelectedConsolidado(""); setSelectedDesembarque(""); setSelectedRuta(""); setSelectedRepartidores([]); setPackages([])
+    requestSeq.current++
+    setIsHistoryMode(false)
+    setSelectedConsolidado("")
+    setSelectedDesembarque("")
+    setSelectedRuta("")
+    setSelectedRepartidores([])
+    setPackages([])
+    setIsLoading(false)
+    setIsRefreshing(false)
   }
 
-  // Carga de dropdowns: una sola vez por sucursal efectiva (selectedSubsidiaryId
-  // o la del usuario). Antes había DOS effects que disparaban fetchInitialData en
-  // paralelo al montar (doble carga); se unificó en este.
-  useEffect(() => { if (effectiveSubsidiaryId) fetchInitialData() }, [effectiveSubsidiaryId])
-  useEffect(() => { if (!isHistoryMode) fetchPackagesData() }, [selectedRuta, selectedConsolidado, selectedDesembarque, isHistoryMode])
+  // Al cambiar de sucursal se limpian las selecciones (pertenecen a la sucursal anterior).
+  useEffect(() => {
+    if (!effectiveSubsidiaryId) return
+    clearAllFilters()
+    fetchInitialData()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [effectiveSubsidiaryId])
+
+  useEffect(() => {
+    if (!isHistoryMode) fetchPackagesData()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedRuta, selectedConsolidado, selectedDesembarque, isHistoryMode])
 
   return {
-    // sucursal
     selectedSubsidiaryId,
     setSelectedSubsidiaryId,
     effectiveSubsidiaryId,
-    // selección operativa
     selectedConsolidado,
     selectedDesembarque,
     selectedRuta,
-    // selección histórica
     isHistoryMode,
     selectedRepartidores,
     setSelectedRepartidores,
@@ -209,18 +210,14 @@ export function useMonitoringData() {
     setManualStartDate,
     manualEndDate,
     setManualEndDate,
-    // dropdowns
     consolidateds,
     unloadings,
     packageDispatchs,
-    // paquetes
     packages,
-    // estado de carga
     isLoading,
     setIsLoading,
     isRefreshing,
     lastUpdatedAt,
-    // handlers
     handleRefresh,
     handleFilterChange,
     clearAllFilters,

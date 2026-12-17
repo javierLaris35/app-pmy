@@ -19,7 +19,8 @@ export interface MonitoringInfo {
     recipientPhone: string
     recipientZip: string
     shipmentType: ShipmentType
-    daysInWarehouse: string
+    // El backend lo envía con H mayúscula.
+    daysInWareHouse: number | string
     lastEventDate: string
     dexCode: string
   }

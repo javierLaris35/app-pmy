@@ -1,10 +1,12 @@
 import ExcelJS from "exceljs";
 import { saveAs } from "file-saver";
-import { MonitoringInfo } from "./shipment-tracking-resp20-02";
+import { MonitoringInfo } from "./monitoring-types";
+import { toast } from "@/lib/toast";
+import { HMO_TZ, hmoDay, todayHmo } from "./monitoring-dates";
 
 export async function exportToExcel(packages: MonitoringInfo[]) {
   if (packages.length === 0) {
-    alert("No hay datos para exportar")
+    toast.info("No hay datos para exportar")
     return
   }
 
@@ -27,8 +29,8 @@ export async function exportToExcel(packages: MonitoringInfo[]) {
   }
 
   sheet.addRow([]);
-  sheet.addRow([`Fecha de generación: ${currentDate.toLocaleDateString('es-ES')}`]);
-  sheet.addRow([`Hora de generación: ${currentDate.toLocaleTimeString('es-ES')}`]);
+  sheet.addRow([`Fecha de generación: ${currentDate.toLocaleDateString('es-MX', { timeZone: HMO_TZ })}`]);
+  sheet.addRow([`Hora de generación: ${currentDate.toLocaleTimeString('es-MX', { timeZone: HMO_TZ })}`]);
   sheet.addRow([`Total de paquetes: ${packages.length}`]);
   sheet.addRow([]);
 
@@ -96,7 +98,7 @@ export async function exportToExcel(packages: MonitoringInfo[]) {
       pkg.shipmentData.consolidated?.consNumber || "N/A",
       pkg.shipmentData.unloading?.trackingNumber || "N/A",
       pkg.packageDispatch?.driver || "No asignado",
-      pkg.shipmentData.daysInWarehouse
+      pkg.shipmentData.daysInWareHouse
       //diasEnBodega > 0 ? diasEnBodega.toString() : "N/A"
     ]);
 
@@ -497,13 +499,8 @@ const hasCommitDateToday = (pkg: MonitoringInfo): boolean => {
   }
 
   try {
-    const commitDate = new Date(pkg.shipmentData.commitDateTime);
-    const today = new Date();
-    
-    // Comparar solo año, mes y día
-    return commitDate.getFullYear() === today.getFullYear() &&
-           commitDate.getMonth() === today.getMonth() &&
-           commitDate.getDate() === today.getDate();
+    // Día de Hermosillo, no el del navegador.
+    return hmoDay(pkg.shipmentData.commitDateTime) === todayHmo();
   } catch (error) {
     console.error('Error verificando commit date:', error);
     return false;
@@ -539,7 +536,8 @@ const formatRouteStatus = (status: string): string => {
 const formatExcelDate = (dateString: string): string => {
   try {
     const date = new Date(dateString);
-    return date.toLocaleDateString('es-ES', {
+    return date.toLocaleString('es-MX', {
+      timeZone: HMO_TZ,
       year: 'numeric',
       month: '2-digit',
       day: '2-digit',
