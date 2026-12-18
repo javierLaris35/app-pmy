@@ -1,4 +1,5 @@
 import { MonitoringInfo, PackageStats } from "./monitoring-types"
+import { personName } from "@/components/selectors/picker-kit"
 
 // Estatus que NO cuentan para los indicadores operativos (los maneja FedEx directo).
 export const STATUS_IGNORADOS = [
@@ -79,7 +80,8 @@ export const buildRoutePerformanceData = (packages: MonitoringInfo[]) => {
     const routeId = pkg.packageDispatch?.id || "unassigned";
 
     if (!routeMap.has(routeId)) {
-      const driverName = (pkg.packageDispatch?.driver as any)?.name || pkg.packageDispatch?.driver || (pkg.packageDispatch?.id ? `Chofer (${pkg.packageDispatch.id.slice(0,4)})` : "Sin chofer asignado");
+      const rawDriver = (pkg.packageDispatch?.driver as any)?.name || pkg.packageDispatch?.driver
+      const driverName = (typeof rawDriver === "string" && rawDriver.trim() ? personName(rawDriver) : "") || (pkg.packageDispatch?.id ? `Chofer (${pkg.packageDispatch.id.slice(0,4)})` : "Sin chofer asignado");
       routeMap.set(routeId, {
         id: routeId,
         routeName: typeof driverName === 'string' ? driverName : "Chofer",

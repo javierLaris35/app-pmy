@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { FilterPills, GroupHeading, PickerFooter, STICKY_GROUP, dayHeading, groupConsecutive, hermosilloDay, norm } from "@/components/selectors/picker-kit"
+import { FilterPills, GroupHeading, PickerFooter, STICKY_GROUP, dayHeading, groupConsecutive, hermosilloDay, norm, personName } from "@/components/selectors/picker-kit"
 
 export interface Ruta {
   id: string
@@ -96,7 +96,7 @@ export function PackageDispatchSelect({
             <>
               <span className="font-medium tabular-nums">{selected.trackingNumber}</span>
               <span className="min-w-0 truncate text-xs text-muted-foreground">
-                {[selected.driver, selected.vehicle?.code].filter(Boolean).join(" · ")}
+                {[personName(selected.driver), selected.vehicle?.code].filter(Boolean).join(" · ")}
               </span>
             </>
           ) : (
@@ -127,7 +127,7 @@ export function PackageDispatchSelect({
                       <span className={cn("h-2 w-2 shrink-0 rounded-full", statusDot(st))} title={statusLabel(st)} />
                       <span className="w-[104px] shrink-0 font-medium tabular-nums">{r.trackingNumber}</span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate">{r.driver || "Sin chofer"}</span>
+                        <span className="block truncate">{personName(r.driver) || "Sin chofer"}</span>
                         <span className="block truncate text-[11px] text-muted-foreground">
                           {[r.vehicle?.code, r.vehicle?.plateNumber, r.route].filter(Boolean).join(" · ") || "Sin vehículo"}
                         </span>

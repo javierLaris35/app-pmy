@@ -36,6 +36,7 @@ import { useNo67, type EntityType } from "./hooks/use-operation-alerts"
 import { hmoDateTime, rangeFor, todayHmo } from "./monitoring-dates"
 import { FilterKey, PanelKind, dexLabel, groupOf, stopsOf, vehicleLabel, type StopStats } from "./monitoring-model"
 import { ContextStrip, SummaryTiles, type ContextItem } from "./monitoring-summary"
+import { personName } from "@/components/selectors/picker-kit"
 import { MonitoringTable } from "./monitoring-table"
 import { DetailPanels } from "./detail-panels"
 import { ShipmentDrawer } from "./shipment-drawer"
@@ -186,7 +187,7 @@ export default function TrackingPage() {
 
     if (selectedRuta) {
       const r: any = packageDispatchs.find((x) => x.id === selectedRuta)
-      const driver = (typeof r?.driver === "string" ? r.driver : r?.driver?.name)?.trim() || "Sin chofer"
+      const driver = personName(typeof r?.driver === "string" ? r.driver : r?.driver?.name) || "Sin chofer"
       return {
         lead: (
           <span className="flex items-center gap-2">
@@ -226,7 +227,7 @@ export default function TrackingPage() {
     if (isHistoryMode) {
       const driver = selectedRepartidores[0]
       return {
-        lead: <span><span className="block text-xs text-muted-foreground">Historial</span><span className="block font-semibold">{driver?.name || "Todos los choferes"}</span></span>,
+        lead: <span><span className="block text-xs text-muted-foreground">Historial</span><span className="block font-semibold">{personName(driver?.name) || "Todos los choferes"}</span></span>,
         items: [
           { icon: CalendarDays, value: `${range ? (range.start === range.end ? range.start : `${range.start} a ${range.end}`) : "—"} (hora de Hermosillo)` },
           { icon: Route, value: `${routes} ${routes === 1 ? "salida" : "salidas"} a ruta` },

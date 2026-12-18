@@ -3,6 +3,7 @@ import { saveAs } from "file-saver";
 import { MonitoringInfo } from "./monitoring-types";
 import { toast } from "@/lib/toast";
 import { HMO_TZ, hmoDay, todayHmo } from "./monitoring-dates";
+import { driverName } from "./monitoring-model";
 
 export async function exportToExcel(packages: MonitoringInfo[]) {
   if (packages.length === 0) {
@@ -97,7 +98,7 @@ export async function exportToExcel(packages: MonitoringInfo[]) {
       //pkg.shipmentData.isCharge ? "F2" : "Paquete",
       pkg.shipmentData.consolidated?.consNumber || "N/A",
       pkg.shipmentData.unloading?.trackingNumber || "N/A",
-      pkg.packageDispatch?.driver || "No asignado",
+      (pkg.packageDispatch && driverName(pkg)) || "No asignado",
       pkg.shipmentData.daysInWareHouse
       //diasEnBodega > 0 ? diasEnBodega.toString() : "N/A"
     ]);

@@ -1,6 +1,7 @@
 import { MonitoringInfo } from "./monitoring-types"
 import { STATUS_NO_ENTREGADOS } from "./monitoring-stats"
 import { hmoDay, todayHmo } from "./monitoring-dates"
+import { personName } from "@/components/selectors/picker-kit"
 
 /**
  * Clasificación de cada guía para el Monitoreo (indicadores, chips de la tabla
@@ -44,7 +45,8 @@ export const amountOf = (list: MonitoringInfo[]) => list.reduce((s, p) => s + (N
 
 export const driverName = (p: MonitoringInfo): string => {
   const d = p.packageDispatch?.driver
-  return (typeof d === "string" ? d : d?.name)?.trim() || ""
+  // Formato estándar ("JOSE ROJO" → "Jose Rojo"); solo presentación.
+  return personName(typeof d === "string" ? d : d?.name)
 }
 
 export const dexLabel = (code?: string | null) => (!code ? "" : /^dex/i.test(code) ? code.toUpperCase() : `DEX ${code}`)
