@@ -3,13 +3,14 @@
 import * as React from "react"
 import { AlarmClock, Banknote, CheckCircle2, CircleX, HandCoins, PanelRightOpen, ScanLine } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { MonitoringInfo, PackageStats } from "./monitoring-types"
-import { FilterKey, PanelKind, amountOf, dueOf, getEfficiencyStatus, hasPayment, isCollected, isToCollect, money } from "./monitoring-model"
+import { FilterKey, PanelKind, StopStats, amountOf, dueOf, getEfficiencyStatus, hasPayment, isCollected, isToCollect, money } from "./monitoring-model"
 
 export interface ContextItem { label?: string; value: React.ReactNode; icon?: React.ElementType }
 
 /** Franja de contexto (qué se está viendo) + barra de distribución por estatus. */
-export function ContextStrip({ lead, items, stats }: { lead: React.ReactNode; items: ContextItem[]; stats: PackageStats }) {
+export function ContextStrip({ lead, items, stats, stops }: { lead: React.ReactNode; items: ContextItem[]; stats: PackageStats; stops?: StopStats }) {
   const otros = Math.max(0, stats.total - stats.entregados - stats.noEntregados - stats.enRuta - stats.enBodega)
   const seg = [
     { label: "Entregados", v: stats.entregados, c: "bg-emerald-600" },
@@ -34,9 +35,17 @@ export function ContextStrip({ lead, items, stats }: { lead: React.ReactNode; it
             </span>
           )
         })}
-        <span className="ml-auto text-right">
-          <span className="block text-xs text-muted-foreground">Paquetes</span>
-          <span className="block text-2xl font-semibold leading-none tabular-nums">{stats.total}</span>
+        <span className="ml-auto flex items-center gap-5 text-right">
+          {stops && (
+            <>
+              <StopsFigure stops={stops} />
+              <span className="h-8 w-px bg-border" aria-hidden />
+            </>
+          )}
+          <span>
+            <span className="block text-xs text-muted-foreground">Paquetes</span>
+            <span className="block text-2xl font-semibold leading-none tabular-nums">{stats.total}</span>
+          </span>
         </span>
       </div>
       <div className="mt-3 flex h-2 overflow-hidden rounded-full bg-muted" role="img" aria-label="Distribución por estatus">
@@ -52,6 +61,37 @@ export function ContextStrip({ lead, items, stats }: { lead: React.ReactNode; it
         ))}
       </div>
     </div>
+  )
+}
+
+/** Paradas de la salida (mismo CP + dirección); el desglose va en el tooltip para no ocupar alto. */
+function StopsFigure({ stops }: { stops: StopStats }) {
+  const perStop = stops.total ? (stops.packages / stops.total).toFixed(1) : "0"
+  const rows: [string, React.ReactNode][] = [
+    ["Visitadas", stops.total - stops.pending],
+    ["Por visitar", stops.pending],
+    ["Con varios paquetes", stops.multi],
+    ["Máximo en una parada", stops.max],
+    ["Paquetes por parada", perStop],
+  ]
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button type="button" className="cursor-default rounded-md text-right focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <span className="block text-xs text-muted-foreground">Paradas</span>
+          <span className="block text-2xl font-semibold leading-none tabular-nums">{stops.total}</span>
+        </button>
+      </TooltipTrigger>
+      <TooltipContent side="bottom" align="end" className="w-72 max-w-none p-3">
+        <p className="font-medium">{stops.total} {stops.total === 1 ? "parada" : "paradas"} para {stops.packages} paquetes</p>
+        <p className="mt-0.5 text-muted-foreground">Una parada = mismo CP y dirección. Por visitar = le queda algún paquete en ruta.</p>
+        <div className="mt-2 grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 tabular-nums">
+          {rows.map(([k, v]) => (
+            <React.Fragment key={k}><span className="text-muted-foreground">{k}</span><span className="text-right font-medium">{v}</span></React.Fragment>
+          ))}
+        </div>
+      </TooltipContent>
+    </Tooltip>
   )
 }
 

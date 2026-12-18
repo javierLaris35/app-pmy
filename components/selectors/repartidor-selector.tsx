@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { CheckBox, MultiBar, MultiSummary, PickerFooter, initials, norm } from "./picker-kit"
+import { CheckBox, MultiBar, MultiSummary, PickerFooter, initials, norm, personName } from "./picker-kit"
 import { getDriversBySucursalId } from "@/lib/services/drivers"
 import { useAuthStore } from '@/store/auth.store'
 import { Driver } from "@/lib/types"
@@ -77,7 +77,7 @@ export function RepartidorSelector({
   const getSelectedNames = () => {
     return repartidores
       .filter((r) => selectedRepartidores.some((selected) => selected.id === r.id))
-      .map((r) => r.name);
+      .map((r) => personName(r.name));
   };
 
   useEffect(() => {
@@ -157,7 +157,7 @@ export function RepartidorSelector({
                   <CommandItem key={repartidor.id} value={repartidor.id} onSelect={() => handleSelect(repartidor.id)} className="gap-2.5 px-2 py-1.5">
                     <CheckBox on={on} />
                     <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-muted text-[10px] font-semibold text-muted-foreground">{initials(repartidor.name)}</span>
-                    <span className="truncate">{repartidor.name}</span>
+                    <span className="truncate">{personName(repartidor.name)}</span>
                   </CommandItem>
                 )
               })}

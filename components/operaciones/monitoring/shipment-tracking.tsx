@@ -34,7 +34,7 @@ import { useMonitoringData } from "./hooks/use-monitoring-data"
 import { useMonitoringStats } from "./hooks/use-monitoring-stats"
 import { useNo67, type EntityType } from "./hooks/use-operation-alerts"
 import { hmoDateTime, rangeFor, todayHmo } from "./monitoring-dates"
-import { FilterKey, PanelKind, dexLabel, groupOf, vehicleLabel } from "./monitoring-model"
+import { FilterKey, PanelKind, dexLabel, groupOf, stopsOf, vehicleLabel, type StopStats } from "./monitoring-model"
 import { ContextStrip, SummaryTiles, type ContextItem } from "./monitoring-summary"
 import { MonitoringTable } from "./monitoring-table"
 import { DetailPanels } from "./detail-panels"
@@ -179,7 +179,7 @@ export default function TrackingPage() {
   }, "No se pudo generar el reporte del último inventario")
 
   // ─── Contexto de la selección ───────────────────────────────────────────
-  const context = useMemo((): { lead: React.ReactNode; items: ContextItem[] } | null => {
+  const context = useMemo((): { lead: React.ReactNode; items: ContextItem[]; stops?: StopStats } | null => {
     const routes = new Set(packages.map((p) => p.packageDispatch?.id).filter(Boolean)).size
     const inWarehouse = packages.filter((p) => !p.packageDispatch && groupOf(p) === "en_bodega").length
     const spread: ContextItem = { icon: Route, value: <>Repartido en <b className="font-medium text-foreground">{routes} {routes === 1 ? "ruta" : "rutas"}</b>, {inWarehouse} siguen en bodega</> }
@@ -199,6 +199,7 @@ export default function TrackingPage() {
           { icon: Clock, value: `Salió ${hmoDateTime(r?.createdAt) || "—"}` },
           ...(r?.status ? [{ value: <Badge variant="outline" className="font-medium">{r.status}</Badge> }] : []),
         ],
+        stops: stopsOf(packages),
       }
     }
     if (selectedConsolidado) {
@@ -355,7 +356,7 @@ export default function TrackingPage() {
           </div>
         ) : (
           <>
-            {context && <ContextStrip lead={context.lead} items={context.items} stats={statsInfo} />}
+            {context && <ContextStrip lead={context.lead} items={context.items} stats={statsInfo} stops={context.stops} />}
 
             <SummaryTiles
               stats={statsInfo}

@@ -154,6 +154,17 @@ export const PickerFooter = ({ shown, total, noun }: { shown: number; total: num
   </div>
 )
 
+/**
+ * Nombre de persona en formato estándar ("JOSE WENCESLAO BELTRAN" → "Jose Wenceslao Beltran").
+ * Solo para mostrar: el dato guardado no cambia. Partículas en minúscula salvo al inicio
+ * ("MARIA DE LA CRUZ" → "Maria de la Cruz"); respeta guiones y apóstrofos.
+ */
+const NAME_PARTICLES = new Set(["de", "del", "la", "las", "los", "y", "e", "van", "von"])
+export const personName = (name?: string | null) =>
+  (name ?? "").trim().replace(/\s+/g, " ").toLocaleLowerCase("es").split(" ").map((w, i) =>
+    i > 0 && NAME_PARTICLES.has(w) ? w : w.replace(/(^|[-'])(\p{L})/gu, (_m, sep, ch) => sep + ch.toLocaleUpperCase("es")),
+  ).join(" ")
+
 /** Iniciales de un nombre ("ANGEL RUIZ" → "AR"). */
 export const initials = (name: string) =>
   (name || "").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase()

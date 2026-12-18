@@ -108,3 +108,25 @@ export function vehicleLabel(v?: { code?: string | null; name?: string | null; p
   const norm = (x: string) => x.toLowerCase().replace(/[^a-z0-9]/g, "")
   return parts.filter((x, i) => parts.findIndex((y) => norm(y) === norm(x)) === i).join(" · ")
 }
+
+/** Paradas de una salida a ruta: una por código postal + dirección iguales. */
+export interface StopStats { total: number; pending: number; multi: number; max: number; packages: number }
+
+// Sin mayúsculas, acentos, espacios ni puntuación: "Av. Juárez 12" = "AV JUAREZ 12".
+const stopPart = (s?: string | null) =>
+  (s ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, "")
+
+export function stopsOf(list: MonitoringInfo[]): StopStats {
+  const stops = new Map<string, { n: number; pending: boolean }>()
+  for (const p of list) {
+    const key = `${stopPart(p.shipmentData.recipientZip)}|${stopPart(p.shipmentData.recipientAddress)}`
+    const g = groupOf(p)
+    const cur = stops.get(key) ?? { n: 0, pending: false }
+    cur.n++
+    if (g === "en_ruta" || g === "en_bodega") cur.pending = true // aún no se visita
+    stops.set(key, cur)
+  }
+  let pending = 0, multi = 0, max = 0
+  stops.forEach((x) => { if (x.pending) pending++; if (x.n > 1) multi++; if (x.n > max) max = x.n })
+  return { total: stops.size, pending, multi, max, packages: list.length }
+}
