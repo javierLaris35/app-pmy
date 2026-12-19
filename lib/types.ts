@@ -1149,6 +1149,8 @@ export interface Inventory {
   compareSummary?: import("./inventory-compare").InventoryCompareSummary | null;
   /** Solo en el listado: vencimiento de sus paquetes a la fecha del inventario. */
   expirySummary?: import("./expiry-origin").ExpirySummary | null;
+  /** Lo que hizo el inventario con los estatus (solo al guardarlo). */
+  statusSummary?: import("./inventory-bodega").InventoryStatusSummary | null;
   /** Inventarios viejos (nunca se guardaron en BD); se conservan por compatibilidad. */
   missingTrackings?: string[];
   unScannedTrackings?: string[];

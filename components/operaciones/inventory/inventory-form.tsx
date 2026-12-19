@@ -25,6 +25,8 @@ import {
   Search,
   X,
   Keyboard,
+  AlertTriangle,
+  Warehouse,
 } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import {
@@ -58,6 +60,8 @@ import { buildInventoryFiles } from "@/lib/services/inventory/inventory-email";
 import { apiError } from "@/components/maintenance/shared/confirm-action";
 import { ShortcutsDialog } from "@/components/warehouse/shared/shortcuts-dialog";
 import { adoptLegacyInventoryDraft, clearInventoryDraft, inventoryDraftKeys } from "@/lib/inventory-draft";
+import { describeCorrectedFrom, inventoryStatusAction, previewInventoryStatus } from "@/lib/inventory-bodega";
+import { InventoryStatusChip } from "./inventory-status-chip";
 
 // Hook useLocalStorage
 function useLocalStorage<T>(key: string, initialValue: T) {
@@ -443,6 +447,14 @@ export default function InventoryForm({ subsidiaryId, subsidiaryName, onSaved, o
   }, [packages, setPackages, setScannedPackages, setShownExpiringPackages]);
 
   const validPackages = useMemo(() => packages.filter(p => p.isValid && !p.isPendingValidation), [packages]);
+  // Al guardar, lo contado pasa a En bodega (salvo conflictos): se avisa antes, sin pedir un clic extra.
+  const statusPreview = useMemo(() => previewInventoryStatus(validPackages), [validPackages]);
+  const [statusFilterRaw, setStatusFilter] = useState<"toBodega" | "conflict" | null>(null);
+  // Si ya no hay guías de ese grupo (se quitaron o se limpió la captura), el filtro se apaga solo.
+  const statusFilter =
+    statusFilterRaw === "conflict" ? (statusPreview.conflicts > 0 ? "conflict" : null)
+    : statusFilterRaw === "toBodega" ? (statusPreview.corrected > 0 ? "toBodega" : null)
+    : null;
 
   // Escaneadas que NO entran al inventario (se guardan con su motivo para el registro).
   const rejectedTrackings = useMemo<InventoryRejectedTracking[]>(() =>
@@ -619,9 +631,13 @@ export default function InventoryForm({ subsidiaryId, subsidiaryName, onSaved, o
 
     // Ya quedó guardado: si falla el correo se avisa, pero la captura no se pierde.
     announceSaved();
+    const sum = saved.statusSummary;
+    const statusLine = sum
+      ? ` ${sum.inBodega} quedaron En bodega${sum.corrected ? ` (${sum.corrected} se corrigieron)` : ""}.${sum.conflicts ? ` ${sum.conflicts} en conflicto quedaron para revisión.` : ""}`
+      : "";
     const sent = await handleSendEmail({ ...saved, subsidiary: saved.subsidiary ?? subsidiary, rejectedTrackings });
     if (sent) {
-      toast({ title: "Inventario guardado", description: `Inventario ${getInventoryTypeLabel(inventoryType)} guardado y enviado por correo.` });
+      toast({ title: "Inventario guardado", description: `Inventario ${getInventoryTypeLabel(inventoryType)} guardado y enviado por correo.${statusLine}` });
     } else {
       toast({
         title: "Inventario guardado, sin correo",
@@ -811,9 +827,41 @@ export default function InventoryForm({ subsidiaryId, subsidiaryName, onSaved, o
                       )}
                     </div>
 
-                    <TabsContent value="valid" className="mt-2">
+                    <TabsContent value="valid" className="mt-2 space-y-2">
+                      {(statusPreview.corrected > 0 || statusPreview.conflicts > 0) && (
+                        <div className="rounded-lg border bg-sky-50/60 px-3 py-2 text-sm dark:bg-sky-950/20">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                            <Warehouse className="h-4 w-4 text-sky-700" />
+                            <span className="font-medium text-sky-900 dark:text-sky-200">
+                              Al guardar, {statusPreview.inBodega} paquetes quedan <b>En bodega</b>.
+                            </span>
+                            {statusPreview.corrected > 0 && (
+                              <>
+                                <span className="text-sky-900/80 dark:text-sky-200/80">
+                                  Se corrigen {statusPreview.corrected}: {describeCorrectedFrom(statusPreview.correctedFrom)}
+                                </span>
+                                <button type="button" className="ml-auto text-xs font-medium text-sky-800 underline" onClick={() => setStatusFilter(statusFilter === "toBodega" ? null : "toBodega")}>
+                                  {statusFilter === "toBodega" ? "Ver todas" : `Ver las ${statusPreview.corrected}`}
+                                </button>
+                              </>
+                            )}
+                          </div>
+                          {statusPreview.conflicts > 0 && (
+                            <div className="mt-2 flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-50 px-3 py-1.5 dark:bg-amber-950/30">
+                              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                              <p className="text-amber-900 dark:text-amber-200">
+                                <b>{statusPreview.conflicts} en conflicto:</b> el sistema dice que ya se entregaron o se devolvieron a FedEx, pero están aquí. Se guardan en el inventario <b>sin cambiar su estatus</b> y quedan para revisión.{" "}
+                                <button type="button" className="text-xs font-medium underline" onClick={() => setStatusFilter(statusFilter === "conflict" ? null : "conflict")}>
+                                  {statusFilter === "conflict" ? "Ver todas" : `Ver las ${statusPreview.conflicts}`}
+                                </button>
+                              </p>
+                            </div>
+                          )}
+                        </div>
+                      )}
                       <PackagesList
-                        packages={visibleValid}
+                        packages={statusFilter ? visibleValid.filter((p) => inventoryStatusAction(p.status) === statusFilter) : visibleValid}
+                        renderExtra={(pkg) => <InventoryStatusChip status={pkg.status} when="al guardar" />}
                         showFilters={false}
                         groupBy={view.groupBy}
                         showRowNumbers={view.showRowNumbers}

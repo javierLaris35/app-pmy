@@ -33,7 +33,9 @@ import { GONE_BUCKETS, GONE_BUCKET_META, describeBaseParts, describeMovement, ty
 import type { InventoryDexRow, InventoryGoneRow } from "@/lib/services/inventories";
 import { ExpiryBadge } from "@/components/shared/expiry-badge";
 import { RECEIVED_SOURCE_LABEL, type ExpiryOrigin } from "@/lib/expiry-origin";
-import { AlarmClockOff, Truck } from "lucide-react";
+import { AlarmClockOff, AlertTriangle, Truck, Warehouse } from "lucide-react";
+import { describeCorrectedFrom, inventoryStatusFrom, type InventoryStatusFrom } from "@/lib/inventory-bodega";
+import { InventoryStatusChip } from "./inventory-status-chip";
 import { daysUntilCommit } from "@/components/shared/package-list-item";
 import { Pill, StatusPill } from "@/components/shared/status-pill";
 import { commitUrgency, noDueMark } from "@/lib/inventory-excel-rules";
@@ -114,6 +116,29 @@ export default function InventoryDetails({ inventory, onClose, initialCompareFil
     return m;
   }, [inventory.shipments, inventory.chargeShipments]);
 
+  // Qué hizo ESTE inventario con el estatus (backend): corregida a En bodega / conflicto.
+  const statusChange = useMemo(() => {
+    const m = new Map<string, "corrected" | "conflict" | null>();
+    for (const s of (inventory.shipments ?? []) as any[]) m.set(`s:${s.id}`, s.inventoryStatusChange ?? null);
+    for (const c of (inventory.chargeShipments ?? []) as any[]) m.set(`c:${c.id}`, c.inventoryStatusChange ?? null);
+    return m;
+  }, [inventory.shipments, inventory.chargeShipments]);
+  const changeOf = (p: PackageInfo) => statusChange.get(`${p.isCharge ? "c" : "s"}:${p.id}`) ?? null;
+  const changeCounts = useMemo(() => {
+    const out = { corrected: 0, conflict: 0, inBodega: 0, correctedFrom: { ruta: 0, dex: 0, pendiente: 0, otro: 0 } as Record<InventoryStatusFrom, number> };
+    for (const p of packages) {
+      const ch = statusChange.get(`${p.isCharge ? "c" : "s"}:${p.id}`) ?? null;
+      const at = statusAt.get(`${p.isCharge ? "c" : "s"}:${p.id}`) ?? null;
+      if (ch === "corrected") {
+        out.corrected++;
+        out.correctedFrom[inventoryStatusFrom(at)]++;
+      } else if (ch === "conflict") out.conflict++;
+      if (ch === "corrected" || String(at ?? "") === "en_bodega") out.inBodega++;
+    }
+    return out;
+  }, [packages, statusChange, statusAt]);
+  const [changeFilter, setChangeFilter] = useState<"corrected" | "conflict" | null>(null);
+
   // Comparación contra el inventario anterior del mismo día.
   const { data: compare } = useSWR(inventory.id ? ["inventory-compare", inventory.id] : null, () => getInventoryCompare(inventory.id), {
     revalidateOnFocus: false,
@@ -126,8 +151,9 @@ export default function InventoryDetails({ inventory, onClose, initialCompareFil
     if (compareFilter === "appeared") list = list.filter((p) => appeared.has(pkgKey(p)));
     if (compareFilter === "kept") list = list.filter((p) => kept.has(pkgKey(p)));
     if (expiryFilter) list = list.filter((p) => (p.expiryOrigin ?? "sin_dato") === expiryFilter);
+    if (changeFilter) list = list.filter((p) => statusChange.get(`${p.isCharge ? "c" : "s"}:${p.id}`) === changeFilter);
     return list;
-  }, [packages, compareFilter, appeared, kept, expiryFilter]);
+  }, [packages, compareFilter, appeared, kept, expiryFilter, changeFilter, statusChange]);
 
   const view = useInventoryPackageView(comparedPackages);
   const rejected = inventoryRejectedRows(inventory);
@@ -208,6 +234,16 @@ export default function InventoryDetails({ inventory, onClose, initialCompareFil
       <ExpiryBadge origin={pkg.expiryOrigin} detail={`${received} · Vence ${fmtDateTime(pkg.commitDateTime)}`} />
     );
     if (!at && !now) return expiry;
+    const change = changeOf(pkg);
+    // Lo corrigió este inventario y sigue En bodega, o el sistema la daba por terminada (conflicto).
+    if (change === "conflict" || (change === "corrected" && now === "en_bodega")) {
+      return (
+        <span className="inline-flex items-center gap-1.5">
+          {expiry}
+          <InventoryStatusChip status={at ?? now} change={change} when="por este inventario" />
+        </span>
+      );
+    }
     if (!at || at === now) {
       return (
         <span className="inline-flex items-center gap-1.5">
@@ -300,6 +336,45 @@ export default function InventoryDetails({ inventory, onClose, initialCompareFil
             </p>
           )}
         </div>
+
+        {/* Estatus que dejó el inventario: lo contado pasa a En bodega; lo "terminado" es conflicto. */}
+        {(changeCounts.corrected > 0 || changeCounts.conflict > 0) && (
+          <div className="grid gap-2 md:grid-cols-3">
+            <div className="rounded-lg border p-2.5">
+              <span className="block text-xs text-muted-foreground">Quedaron En bodega</span>
+              <span className="block text-2xl font-semibold tabular-nums">{changeCounts.inBodega}</span>
+              <span className="block text-[11px] text-muted-foreground">{changeCounts.inBodega - changeCounts.corrected} ya lo estaban</span>
+            </div>
+            <button
+              type="button"
+              aria-pressed={changeFilter === "corrected"}
+              disabled={changeCounts.corrected === 0}
+              onClick={() => setChangeFilter((c) => (c === "corrected" ? null : "corrected"))}
+              className={cn(
+                "rounded-lg border border-sky-500/40 bg-sky-50 p-2.5 text-left transition disabled:cursor-default disabled:opacity-60 dark:bg-sky-950/30",
+                changeFilter === "corrected" && "ring-2 ring-foreground/40 ring-offset-1",
+              )}
+            >
+              <span className="flex items-center gap-1 text-xs text-sky-800 dark:text-sky-300"><Warehouse className="h-3.5 w-3.5" />Se corrigieron a En bodega</span>
+              <span className="block text-2xl font-semibold tabular-nums text-sky-900 dark:text-sky-200">{changeCounts.corrected}</span>
+              <span className="block text-[11px] text-sky-800 dark:text-sky-300">{describeCorrectedFrom(changeCounts.correctedFrom) || "—"}</span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={changeFilter === "conflict"}
+              disabled={changeCounts.conflict === 0}
+              onClick={() => setChangeFilter((c) => (c === "conflict" ? null : "conflict"))}
+              className={cn(
+                "rounded-lg border border-amber-500/40 bg-amber-50 p-2.5 text-left transition disabled:cursor-default disabled:opacity-60 dark:bg-amber-950/30",
+                changeFilter === "conflict" && "ring-2 ring-foreground/40 ring-offset-1",
+              )}
+            >
+              <span className="flex items-center gap-1 text-xs text-amber-800 dark:text-amber-300"><AlertTriangle className="h-3.5 w-3.5" />En conflicto</span>
+              <span className="block text-2xl font-semibold tabular-nums text-amber-900 dark:text-amber-200">{changeCounts.conflict}</span>
+              <span className="block text-[11px] text-amber-800 dark:text-amber-300">el sistema dice entregada/devuelta · no se cambió</span>
+            </button>
+          </div>
+        )}
 
         {/* Inventario DEX: no se compara contra el Inicial; se revisa que cada paquete tenga su DEX. */}
         {compare?.kind === "dex" && compare.dex && (

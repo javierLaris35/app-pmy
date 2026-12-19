@@ -11,7 +11,9 @@ import { vehicleLabel, dexLabel, driverName, dueOf, groupOf, hasPayment, isColle
 export function StatusCell({ p }: { p: MonitoringInfo }) {
   const info = getStatusBadge(statusOf(p))
   const Icon = info.icon
-  const dex = dexLabel(p.shipmentData.dexCode)
+  const code = dexLabel(p.shipmentData.dexCode)
+  // Si ya no está en DEX (p. ej. el inventario la regresó a bodega) el código es su "último DEX".
+  const dex = code && statusOf(p) === "en_bodega" ? `último ${code}` : code
   return (
     <div>
       <Badge variant={info.variant} className={cn("whitespace-nowrap", info.color)}>
