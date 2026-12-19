@@ -8,7 +8,8 @@ import { OperationHeader } from "@/components/shared/operation-header"
 import { DataTable } from "@/components/data-table/data-table"
 import { SucursalSelector } from "@/components/sucursal-selector"
 import { Button } from "@/components/ui/button"
-import { CheckCircle2, Eye, Forward, PackageCheckIcon, Plus, Sheet } from "lucide-react"
+import { AlertTriangle, CheckCircle2, Eye, Forward, PackageCheckIcon, Plus, Sheet } from "lucide-react"
+import { ExpiryBadge } from "@/components/shared/expiry-badge"
 import { columns } from "./columns"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { useInventories } from "@/hooks/services/inventory/use-inventories"
@@ -18,8 +19,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { generateInventoryExcel } from "@/lib/services/inventory/inventory-excel-generator"
 import { orderWarehousePackages } from "@/components/warehouse/shared/warehouse-scan"
 import { mapToPackageInfo } from "@/lib/utils"
-import InventoryDetails, { type CompareFilter } from "./inventory-details"
-import { GONE_BUCKETS, GONE_BUCKET_META, compareIsClean } from "@/lib/inventory-compare"
+import InventoryDetails, { type CompareFilter, type DetailSection } from "./inventory-details"
+import { GONE_BUCKETS, GONE_BUCKET_META, describeBaseParts, toSearchCount } from "@/lib/inventory-compare"
 import { cn } from "@/lib/utils"
 import { WeekRangePicker } from "@/components/shared/week-range-picker"
 import { getWeekRange, WeekRange } from "@/lib/week"
@@ -53,6 +54,7 @@ export default function InventoryPageControl() {
   const [selectedInventory, setSelectedInventory] = useState<Inventory | null>(null)
   // Grupo de "Contra el anterior" con el que se abre el detalle (al tocar una pastilla del historial).
   const [detailFilter, setDetailFilter] = useState<CompareFilter>(null)
+  const [detailSection, setDetailSection] = useState<DetailSection>(null)
   const [week, setWeek] = useState<WeekRange>(() => getWeekRange())
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 50 })
   // Deep-link de correos: /operaciones/inventarios?seguimiento=XXXX enfoca el registro.
@@ -157,9 +159,10 @@ export default function InventoryPageControl() {
   }
 
   // El listado devuelve conteos (sin paquetes). Para el detalle traemos el registro completo por id.
-  const openDetailsDialog = async (row: Inventory, filter: CompareFilter = null) => {
+  const openDetailsDialog = async (row: Inventory, filter: CompareFilter = null, section: DetailSection = null) => {
     if (!row?.id) return
     setDetailFilter(filter)
+    setDetailSection(section)
     setIsDetailsDialogOpen(true)
     setSelectedInventory(null)
     setIsDetailLoading(true)
@@ -188,54 +191,135 @@ export default function InventoryPageControl() {
     }
   }
 
-  // "Contra el anterior": pastillas por grupo (del más urgente al menos); tocar una abre el detalle filtrado.
+  // "Contra el conteo anterior" en 3 renglones: la base, lo que requiere acción + por qué salieron
+  // las demás, y la cuenta que liga con la columna Paquetes. Tocar abre el detalle filtrado.
   const renderCompare = (row: Inventory) => {
     const c = row.compareSummary
-    if (!c) return <span className="text-xs text-muted-foreground">Sin inventario antes ese día</span>
-    const prevLabel = `Contra el ${TYPE_LABEL[c.previousType] ?? "inventario"} de las ${new Date(c.previousDate).toLocaleTimeString("es-MX", { timeZone: "America/Hermosillo", hour: "2-digit", minute: "2-digit", hour12: false })}`
-    if (compareIsClean(c.counts)) {
+    if (!c) {
       return (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button variant="ghost" size="sm" className="h-6 gap-1 px-1.5 text-xs text-green-700 dark:text-green-400" onClick={() => openDetailsDialog(row, null)}>
-              <CheckCircle2 className="h-3.5 w-3.5" /> Todo cuadra
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>
-            {prevLabel}: {GONE_BUCKETS.filter((b) => c.counts[b] > 0).map((b) => `${c.counts[b]} ${GONE_BUCKET_META[b].label}`).join(", ") || "no falta ninguna"} · {c.appeared} nuevas
-          </TooltipContent>
-        </Tooltip>
+        <div className="text-xs leading-snug text-muted-foreground">
+          <span className="font-medium text-foreground">Primer conteo del día</span>
+          <br />
+          Es la base de los siguientes.
+        </div>
+      )
+    }
+    if (c.kind === "dex") {
+      const total = c.withDex + c.withoutDex
+      return (
+        <div className="space-y-1 py-0.5">
+          <div className="text-[11px] text-muted-foreground">
+            Regreso de ruta · <span className="font-medium text-foreground">no se compara</span> con el Inicial
+          </div>
+          <div className="flex flex-wrap items-center gap-1">
+            {c.withoutDex > 0 ? (
+              <Button size="sm" className="h-6 gap-1 bg-amber-500 px-1.5 text-[11px] font-semibold text-white hover:bg-amber-600" onClick={() => openDetailsDialog(row, "withoutDex")}>
+                <AlertTriangle className="h-3 w-3" /> {c.withoutDex} sin DEX · revisar
+              </Button>
+            ) : (
+              <span className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-1.5 py-0.5 text-[11px] font-semibold text-white">
+                <CheckCircle2 className="h-3 w-3" /> Todas con DEX
+              </span>
+            )}
+            {c.withDex > 0 && (
+              <Button variant="outline" size="sm" className={cn("h-6 px-1.5 text-[11px] font-normal", GONE_BUCKET_META.dex.className)} onClick={() => openDetailsDialog(row, "withDex")}>
+                {c.withDex} con DEX
+              </Button>
+            )}
+          </div>
+          <div className="text-[11px] text-muted-foreground">
+            {c.withDex} + {c.withoutDex} = <span className="font-semibold text-foreground">{total}</span> contadas
+          </div>
+        </div>
+      )
+    }
+    const toSearch = toSearchCount(c.counts)
+    const goneTotal = GONE_BUCKETS.reduce((s, b) => s + c.counts[b], 0)
+    const reasons = (["dex", "ruta", "pod", "otros"] as const).filter((b) => c.counts[b] > 0)
+    const segs: [string, number, string][] = [
+      ["Siguen", c.kept, "#d4d4d4"],
+      ["Sin movimiento", c.counts.sinMovimiento, "#f59e0b"],
+      ["Bodega", c.counts.bodega, "#0ea5e9"],
+      ["DEX", c.counts.dex, "#ef4444"],
+      ["Ruta", c.counts.ruta, "#8b5cf6"],
+      ["POD", c.counts.pod, "#10b981"],
+      ["Otros", c.counts.otros, "#9ca3af"],
+    ]
+    return (
+      <div className="min-w-[340px] space-y-1 py-0.5">
+        <div className="text-[11px] text-muted-foreground">
+          Base: {describeBaseParts(c.baseParts)}
+          {c.baseParts.length > 1 && (
+            <>
+              {" "}= <span className="font-semibold text-foreground">{c.baseTotal}</span>
+            </>
+          )}
+        </div>
+        <div className="flex h-1.5 w-full max-w-[340px] overflow-hidden rounded-full bg-muted" aria-hidden>
+          {c.baseTotal > 0 &&
+            segs.filter(([, n]) => n > 0).map(([k, n, color]) => (
+              <span key={k} className="block h-full" style={{ width: `${(n / c.baseTotal) * 100}%`, background: color }} title={`${n} ${k}`} />
+            ))}
+        </div>
+        <div className="flex flex-wrap items-center gap-1">
+          {toSearch > 0 ? (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button size="sm" className="h-6 gap-1 bg-amber-500 px-1.5 text-[11px] font-semibold text-white hover:bg-amber-600" onClick={() => openDetailsDialog(row, c.counts.sinMovimiento ? "sinMovimiento" : "bodega")}>
+                  <AlertTriangle className="h-3 w-3" /> {toSearch} por buscar
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent className="max-w-xs">{GONE_BUCKET_META.sinMovimiento.help}</TooltipContent>
+            </Tooltip>
+          ) : (
+            <span className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-1.5 py-0.5 text-[11px] font-semibold text-white">
+              <CheckCircle2 className="h-3 w-3" /> Todo cuadra
+            </span>
+          )}
+          {reasons.length > 0 && <span className="ml-1 text-[11px] text-muted-foreground">Salieron {goneTotal}:</span>}
+          {reasons.map((b) => (
+            <Tooltip key={b}>
+              <TooltipTrigger asChild>
+                <Button variant="outline" size="sm" className={cn("h-6 gap-1 px-1.5 text-[11px] font-normal", GONE_BUCKET_META[b].className)} onClick={() => openDetailsDialog(row, b)}>
+                  <span className="font-semibold tabular-nums">{c.counts[b]}</span> {GONE_BUCKET_META[b].label}
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent className="max-w-xs">{GONE_BUCKET_META[b].help}</TooltipContent>
+            </Tooltip>
+          ))}
+        </div>
+        <button type="button" className="text-[11px] text-muted-foreground hover:underline" onClick={() => openDetailsDialog(row, "appeared")}>
+          {c.kept} siguen + {c.appeared} nuevas = <span className="font-semibold text-foreground">{c.kept + c.appeared}</span> contadas
+        </button>
+      </div>
+    )
+  }
+
+  // Vencimiento a la fecha del inventario: quién es responsable.
+  const renderExpiry = (row: Inventory) => {
+    const e = row.expirySummary
+    if (!e) return <span className="text-xs text-muted-foreground">—</span>
+    if (!e.receivedLate && !e.expiredWithUs && !e.dueToday) {
+      return (
+        <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700">
+          <CheckCircle2 className="h-3.5 w-3.5" /> Ninguna vencida
+        </span>
       )
     }
     return (
-      <div className="flex flex-wrap items-center gap-1">
-        {GONE_BUCKETS.filter((b) => c.counts[b] > 0).map((b) => (
-          <Tooltip key={b}>
-            <TooltipTrigger asChild>
-              <Button
-                variant="outline"
-                size="sm"
-                className={cn("h-6 gap-1 px-1.5 text-xs font-normal", GONE_BUCKET_META[b].className)}
-                onClick={() => openDetailsDialog(row, b)}
-              >
-                <span className="font-semibold tabular-nums">{c.counts[b]}</span> {GONE_BUCKET_META[b].label}
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent className="max-w-xs">{prevLabel}. {GONE_BUCKET_META[b].help}</TooltipContent>
-          </Tooltip>
-        ))}
-        {c.appeared > 0 && (
-          <Button variant="ghost" size="sm" className="h-6 px-1.5 text-xs font-normal text-muted-foreground" onClick={() => openDetailsDialog(row, "appeared")}>
-            · {c.appeared} nuevas
-          </Button>
-        )}
-      </div>
+      <button type="button" className="-m-1 flex flex-col items-start gap-1 rounded-md p-1 text-left hover:bg-muted/60" onClick={() => openDetailsDialog(row, null, "expiry")}>
+        {e.expiredWithUs > 0 && <ExpiryBadge origin="se_nos_vencio" count={e.expiredWithUs} />}
+        {e.receivedLate > 0 && <ExpiryBadge origin="llego_vencido" count={e.receivedLate} />}
+        {e.dueToday > 0 && <ExpiryBadge origin="vence_hoy" count={e.dueToday} />}
+      </button>
     )
   }
 
   const updatedColumns: ColumnDef<Inventory>[] = columns.map((col) =>
     col.id === "compare"
       ? { ...col, cell: ({ row }: { row: Row<Inventory> }) => renderCompare(row.original) }
+      : col.id === "expiry"
+      ? { ...col, cell: ({ row }: { row: Row<Inventory> }) => renderExpiry(row.original) }
       : col.id === "actions"
       ? {
           ...col,
@@ -434,6 +518,7 @@ export default function InventoryPageControl() {
             <InventoryDetails
               inventory={selectedInventory}
               initialCompareFilter={detailFilter}
+              initialSection={detailSection}
               onClose={() => setIsDetailsDialogOpen(false)}
             />
           ) : null}

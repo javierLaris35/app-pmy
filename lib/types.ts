@@ -323,6 +323,11 @@ export type Shipment = {
   receivedByName?: string,
   daysInRoute?: number;
   isHighValue?: boolean
+  /** Cuándo nos dieron el paquete (primera vez) y de dónde sale el dato (ver lib/expiry-origin). */
+  receivedAt?: string | null
+  receivedSource?: string | null
+  /** Solo en el detalle de inventario: vencimiento a la fecha del inventario. */
+  expiryOrigin?: import("./expiry-origin").ExpiryOrigin
 }
 
 export type AddShipmentDto = {
@@ -386,6 +391,9 @@ export interface ChargeShipment {
     recipientName: string;
     chargeId?: string;
     statusHistory?: Array<StatusHistory>
+    receivedAt?: string | null;
+    receivedSource?: string | null;
+    expiryOrigin?: import("./expiry-origin").ExpiryOrigin;
 }
 
 export interface Charge {
@@ -878,6 +886,10 @@ export interface PackageInfo {
   isOffline?: boolean,
   /** Cuándo llegó a su estatus actual (fecha de entrega o de DEX en el Excel de inventario). */
   currentStatusAt?: string | null,
+  /** Cuándo nos lo dieron y vencimiento a la fecha del inventario (ver lib/expiry-origin). */
+  receivedAt?: string | null,
+  receivedSource?: string | null,
+  expiryOrigin?: import("./expiry-origin").ExpiryOrigin,
   createdAt?: Date | string,
   payment?: {
     amount: string
@@ -1135,6 +1147,10 @@ export interface Inventory {
   matchedByTracking?: boolean;
   /** Solo en el listado: "Contra el anterior" del mismo día (null = no hubo anterior). */
   compareSummary?: import("./inventory-compare").InventoryCompareSummary | null;
+  /** Solo en el listado: vencimiento de sus paquetes a la fecha del inventario. */
+  expirySummary?: import("./expiry-origin").ExpirySummary | null;
+  /** Lo que hizo el inventario con los estatus (solo al guardarlo). */
+  statusSummary?: import("./inventory-bodega").InventoryStatusSummary | null;
   /** Inventarios viejos (nunca se guardaron en BD); se conservan por compatibilidad. */
   missingTrackings?: string[];
   unScannedTrackings?: string[];

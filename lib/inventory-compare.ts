@@ -50,13 +50,45 @@ export const GONE_BUCKET_META: Record<InventoryGoneBucket, { label: string; help
 /** ¿Cuadra? = nada que buscar (sin movimiento ni bodega). */
 export const compareIsClean = (c: InventoryGoneCounts | null | undefined) => !!c && c.sinMovimiento === 0 && c.bodega === 0;
 
-export interface InventoryCompareSummary {
+/** Una pieza de la base: el conteo completo y cada DEX posterior a él. */
+export interface InventoryBasePart {
+  type: string;
+  inventoryDate: string;
+  count: number;
+}
+
+/** Conteo (Inicial/Final) contra la base: último conteo completo del día + DEX posteriores. */
+export interface InventoryCountSummary {
+  kind: "count";
   previousType: string;
   previousDate: string;
+  baseParts: InventoryBasePart[];
+  baseTotal: number;
   counts: InventoryGoneCounts;
   appeared: number;
   kept: number;
 }
+
+/** Inventario DEX: no se compara contra el Inicial; se revisa que cada paquete tenga su DEX. */
+export interface InventoryDexSummary {
+  kind: "dex";
+  withDex: number;
+  withoutDex: number;
+}
+
+export type InventoryCompareSummary = InventoryCountSummary | InventoryDexSummary;
+
+/** Lo que requiere acción: salieron pero el sistema dice que siguen en bodega. */
+export const toSearchCount = (c: InventoryGoneCounts) => c.sinMovimiento + c.bodega;
+
+const hhmm = (v: string) =>
+  new Date(v).toLocaleTimeString("es-MX", { timeZone: "America/Hermosillo", hour: "2-digit", minute: "2-digit", hour12: false });
+
+const TYPE_LABEL: Record<string, string> = { initial: "Inicial", dex: "DEX", final: "Final" };
+
+/** "Inicial 13:24 245 + DEX 13:26 20" (la suma total va aparte). */
+export const describeBaseParts = (parts: InventoryBasePart[]) =>
+  parts.map((p) => `${TYPE_LABEL[p.type] ?? p.type} ${hhmm(p.inventoryDate)} · ${p.count}`).join(" + ");
 
 /** Texto del último movimiento: "17/11 11:20 · En ruta" / "· DEX 08 · Cliente ausente". */
 export function describeMovement(

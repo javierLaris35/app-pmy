@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Diamond, DollarSignIcon, Eye } from "lucide-react"
 import { Shipment } from "@/lib/types"
 import { statusMap } from "@/lib/utils"
+import { ExpiryBadge } from "@/components/shared/expiry-badge"
 
 export const columns: ColumnDef<Shipment>[] = [
   {
@@ -125,7 +126,13 @@ export const columns: ColumnDef<Shipment>[] = [
           })
         : "N/A";
 
-      return <div className="font-medium">{formatted}</div>;
+      return (
+        <div className="flex flex-col items-start gap-1">
+          <span className="font-medium">{formatted}</span>
+          {/* Llegó vencida / Se nos venció (si se sabe cuándo nos la dieron). */}
+          <ExpiryBadge pkg={row.original} />
+        </div>
+      );
     },
   },
   {

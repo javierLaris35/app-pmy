@@ -1,7 +1,7 @@
 import { axiosConfig } from "../axios-config"
 import { Inventory, InventoryRequest } from "../types"
 import { Paginated, ListParams } from "./pagination"
-import type { InventoryGoneBucket, InventoryGoneCounts } from "../inventory-compare"
+import type { InventoryBasePart, InventoryGoneBucket, InventoryGoneCounts } from "../inventory-compare"
 
 const url = '/inventories'
 
@@ -27,12 +27,33 @@ export interface InventoryGoneRow {
     lastMovement: { at: string; status: string; exceptionCode: string | null; notes: string | null } | null;
 }
 
+/** Paquete de un inventario DEX: ¿tiene su DEX registrado? */
+export interface InventoryDexRow {
+    id: string;
+    trackingNumber: string;
+    dhlUniqueId: string | null;
+    recipientName: string | null;
+    recipientAddress: string | null;
+    recipientZip: string | null;
+    commitDateTime: string | null;
+    status: string | null;
+    isCharge: boolean;
+    hasDex: boolean;
+    lastMovement: { at: string; status: string; exceptionCode: string | null; notes: string | null } | null;
+}
+
 export interface InventoryCompare {
+    /** "count": Inicial/Final contra el conteo anterior + DEX posteriores; "dex": revisión de DEX. */
+    kind: "count" | "dex";
+    /** Conteo completo que es la base (null = primer conteo del día, o DEX). */
     previous: { id: string; trackingNumber: string; inventoryDate: string; type: string; totalPackages: number } | null;
+    baseParts: InventoryBasePart[];
+    baseTotal: number;
     counts: InventoryGoneCounts;
     gone: InventoryGoneRow[];
     appearedKeys: string[];
     keptKeys: string[];
+    dex?: { withDex: number; withoutDex: number; packages: InventoryDexRow[] };
 }
 
 export const getInventoryCompare = async (id: string) => {

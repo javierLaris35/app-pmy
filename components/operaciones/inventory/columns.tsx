@@ -73,9 +73,16 @@ export const columns: ColumnDef<Inventory>[] = [
     enableSorting: true,
   },
   {
+    // La pantalla pone la celda: llegó vencida / se nos venció / vence hoy (a la fecha del inventario).
+    id: "expiry",
+    header: "Vencimiento",
+    cell: () => null,
+    enableSorting: false,
+  },
+  {
     // La pantalla pone la celda (abre el detalle filtrado en el grupo que se toque).
     id: "compare",
-    header: "Contra el anterior",
+    header: "Contra el conteo anterior",
     cell: () => null,
     enableSorting: false,
   },

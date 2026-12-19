@@ -109,6 +109,9 @@ export function mapToPackageInfo(
     status: s.status,
     createdAt: s.createdAt,
     currentStatusAt: s.currentStatusAt,
+    receivedAt: s.receivedAt ?? null,
+    receivedSource: s.receivedSource ?? null,
+    expiryOrigin: s.expiryOrigin,
   }));
 
   const chargePackages: PackageInfo[] = chargeShipments.map((c) => ({
@@ -137,6 +140,9 @@ export function mapToPackageInfo(
     status: c.status,
     createdAt: c.createdAt,
     currentStatusAt: c.currentStatusAt,
+    receivedAt: c.receivedAt ?? null,
+    receivedSource: c.receivedSource ?? null,
+    expiryOrigin: c.expiryOrigin,
   }));
 
   return [...normalPackages, ...chargePackages];

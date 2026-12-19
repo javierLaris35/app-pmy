@@ -28,6 +28,8 @@ import {
   CommandList,
 } from "@/components/ui/command";
 import { PackageInfo } from "@/lib/types";
+import { expiryOrigin } from "@/lib/expiry-origin";
+import { ExpiryBadge } from "@/components/shared/expiry-badge";
 import { capitalizeDay, isDueOn, type AlertDay } from "@/lib/next-operating-day";
 import { PILL_CLASS } from "@/components/shared/status-pill";
 import { noDueMark } from "@/lib/inventory-excel-rules";
@@ -107,6 +109,8 @@ export interface PackageListItemProps {
   extra?: React.ReactNode;
   /** Acción al final de la fila, centrada verticalmente (p. ej. ver historial). */
   trailing?: React.ReactNode;
+  /** Se está recibiendo AHORA (desembarque/recepción): sin fecha de recepción, cuenta hoy. */
+  receivingNow?: boolean;
 }
 
 /**
@@ -114,7 +118,7 @@ export interface PackageListItemProps {
  * salidas a ruta y desembarque): borde de acento por urgencia, pill de carrier,
  * ID prominente, chips de indicadores y datos del destinatario.
  */
-export function PackageListItem({ pkg, onRemove, isLoading, reasonPicker, onCompleteData, onTransfer, index, alertDay = null, extra, trailing }: PackageListItemProps) {
+export function PackageListItem({ pkg, onRemove, isLoading, reasonPicker, onCompleteData, onTransfer, index, alertDay = null, extra, trailing, receivingNow = false }: PackageListItemProps) {
   const pkgId = pkg.dhlUniqueId || pkg.trackingNumber;
   const needsData = pkg.isValid && (!pkg.recipientName || !pkg.recipientAddress || !pkg.recipientPhone);
   const isDhl = pkg.shipmentType === "dhl";
@@ -155,9 +159,23 @@ export function PackageListItem({ pkg, onRemove, isLoading, reasonPicker, onComp
     ? "border-l-blue-400"
     : "border-l-transparent";
 
+  // ¿De quién es el vencimiento? Si ya viene calculado (detalle de inventario) lo pinta quien
+  // llama; aquí solo en vivo. "Vence hoy" ya lo dice la fecha, así que solo los dos de responsable.
+  const liveExpiry =
+    pkg.expiryOrigin === undefined && pkg.isValid
+      ? expiryOrigin({ ...pkg, receivedAt: pkg.receivedAt ?? (receivingNow ? new Date() : null) })
+      : "sin_dato";
+  const expiryChip =
+    liveExpiry === "llego_vencido" || liveExpiry === "se_nos_vencio" ? (
+      <ExpiryBadge
+        origin={liveExpiry}
+        detail={pkg.receivedAt ? `Nos la dieron ${new Date(pkg.receivedAt).toLocaleString("es-MX", { timeZone: "America/Hermosillo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false })}` : receivingNow ? "Se está recibiendo ahora" : undefined}
+      />
+    ) : null;
+
   const hasFlags =
     !!commitLabel || hasPayment || pkg.isCharge ||
-    pkg.isHighValue || pkg.priority === "alta";
+    pkg.isHighValue || pkg.priority === "alta" || !!expiryChip;
 
   return (
     <div className={cn("flex border-l-4 hover:bg-muted/30 transition-colors border-b", accent)}>
@@ -205,6 +223,7 @@ export function PackageListItem({ pkg, onRemove, isLoading, reasonPicker, onComp
                 {extra}
                 {hasFlags && (
                   <TooltipProvider delayDuration={100}>
+                    {expiryChip}
                     {commitLabel && <FlagChip icon={Clock} label={commitLabel.label} tooltip={commitLabel.tooltip} className={commitLabel.className} />}
                     {hasPayment && (
                       <FlagChip
