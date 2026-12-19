@@ -246,7 +246,7 @@ export default function InventoryPageControl() {
       ["Otros", c.counts.otros, "#9ca3af"],
     ]
     return (
-      <div className="space-y-1 py-0.5">
+      <div className="min-w-[340px] space-y-1 py-0.5">
         <div className="text-[11px] text-muted-foreground">
           Base: {describeBaseParts(c.baseParts)}
           {c.baseParts.length > 1 && (

@@ -234,7 +234,7 @@ export default function InventoryDetails({ inventory, onClose, initialCompareFil
     new Date(v).toLocaleTimeString("es-MX", { timeZone: "America/Hermosillo", hour: "2-digit", minute: "2-digit", hour12: false });
 
   return (
-    <Card className="w-full border-0 shadow-none">
+    <Card className="w-full min-w-0 border-0 shadow-none">
       <CardHeader className="px-0 pt-0">
         <CardTitle className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
@@ -405,7 +405,7 @@ export default function InventoryDetails({ inventory, onClose, initialCompareFil
             <div className="max-h-48 overflow-y-auto rounded-md border divide-y">
               {rejected.map((r, i) => (
                 <div key={`${r.trackingNumber}-${i}`} className="flex items-center justify-between gap-3 px-3 py-1.5 text-sm">
-                  <span className="font-mono">{r.trackingNumber}</span>
+                  <span className="min-w-0 break-all font-mono">{r.trackingNumber}</span>
                   <span className="text-right text-muted-foreground">{r.reason}</span>
                 </div>
               ))}
