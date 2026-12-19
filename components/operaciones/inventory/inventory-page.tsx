@@ -20,7 +20,7 @@ import { generateInventoryExcel } from "@/lib/services/inventory/inventory-excel
 import { orderWarehousePackages } from "@/components/warehouse/shared/warehouse-scan"
 import { mapToPackageInfo } from "@/lib/utils"
 import InventoryDetails, { type CompareFilter, type DetailSection } from "./inventory-details"
-import { GONE_BUCKETS, GONE_BUCKET_META, describeBaseParts, toSearchCount } from "@/lib/inventory-compare"
+import { GONE_BUCKETS, GONE_BUCKET_META, describeBaseParts, normalizeCompareSummary, toSearchCount } from "@/lib/inventory-compare"
 import { cn } from "@/lib/utils"
 import { WeekRangePicker } from "@/components/shared/week-range-picker"
 import { getWeekRange, WeekRange } from "@/lib/week"
@@ -194,7 +194,7 @@ export default function InventoryPageControl() {
   // "Contra el conteo anterior" en 3 renglones: la base, lo que requiere acción + por qué salieron
   // las demás, y la cuenta que liga con la columna Paquetes. Tocar abre el detalle filtrado.
   const renderCompare = (row: Inventory) => {
-    const c = row.compareSummary
+    const c = normalizeCompareSummary(row.compareSummary)
     if (!c) {
       return (
         <div className="text-xs leading-snug text-muted-foreground">

@@ -24,3 +24,29 @@ describe("inventory-compare", () => {
     expect(describeMovement(null, label, "2026-11-17T16:15:00Z", "2026-11-18T02:27:00Z")).toBe("Sin movimiento entre 17/11, 09:15 y 19:27");
   });
 });
+
+describe("normalizeCompareSummary", () => {
+  it("convierte el formato viejo del API (sin kind ni baseParts) sin tronar", async () => {
+    const { normalizeCompareSummary, describeBaseParts } = await import("./inventory-compare")
+    const old = {
+      previousType: "initial",
+      previousDate: "2026-12-15T20:24:00.000Z",
+      counts: { sinMovimiento: 1, bodega: 0, dex: 2, ruta: 3, pod: 0, otros: 0 },
+      appeared: 4,
+      kept: 10,
+    }
+    const c = normalizeCompareSummary(old)
+    expect(c?.kind).toBe("count")
+    if (c?.kind !== "count") throw new Error("kind")
+    expect(c.baseTotal).toBe(16)
+    expect(c.baseParts).toHaveLength(1)
+    expect(describeBaseParts(c.baseParts)).toContain("Inicial")
+    expect(describeBaseParts(undefined)).toBe("")
+  })
+
+  it("respeta el formato nuevo y los nulos", async () => {
+    const { normalizeCompareSummary } = await import("./inventory-compare")
+    expect(normalizeCompareSummary(null)).toBeNull()
+    expect(normalizeCompareSummary({ kind: "dex", withDex: 3, withoutDex: 1 })).toEqual({ kind: "dex", withDex: 3, withoutDex: 1 })
+  })
+})

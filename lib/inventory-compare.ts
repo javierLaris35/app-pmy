@@ -78,6 +78,36 @@ export interface InventoryDexSummary {
 
 export type InventoryCompareSummary = InventoryCountSummary | InventoryDexSummary;
 
+/**
+ * Acepta también el formato viejo del API (sin `kind` ni `baseParts`: comparaba contra el
+ * inventario anterior a secas) para que la tabla no truene si el backend aún no se actualiza.
+ */
+export function normalizeCompareSummary(raw: unknown): InventoryCompareSummary | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Partial<InventoryCountSummary> & Partial<InventoryDexSummary> & { kind?: string };
+  if (r.kind === "dex") return { kind: "dex", withDex: r.withDex ?? 0, withoutDex: r.withoutDex ?? 0 };
+  if (!r.counts) return null;
+  const counts = r.counts;
+  const kept = r.kept ?? 0;
+  const gone = GONE_BUCKETS.reduce((s, b) => s + (counts[b] ?? 0), 0);
+  const baseParts =
+    Array.isArray(r.baseParts) && r.baseParts.length > 0
+      ? r.baseParts
+      : r.previousType && r.previousDate
+      ? [{ type: r.previousType, inventoryDate: r.previousDate, count: kept + gone }]
+      : [];
+  return {
+    kind: "count",
+    previousType: r.previousType ?? "",
+    previousDate: r.previousDate ?? "",
+    baseParts,
+    baseTotal: typeof r.baseTotal === "number" ? r.baseTotal : kept + gone,
+    counts,
+    appeared: r.appeared ?? 0,
+    kept,
+  };
+}
+
 /** Lo que requiere acción: salieron pero el sistema dice que siguen en bodega. */
 export const toSearchCount = (c: InventoryGoneCounts) => c.sinMovimiento + c.bodega;
 
@@ -87,8 +117,8 @@ const hhmm = (v: string) =>
 const TYPE_LABEL: Record<string, string> = { initial: "Inicial", dex: "DEX", final: "Final" };
 
 /** "Inicial 13:24 245 + DEX 13:26 20" (la suma total va aparte). */
-export const describeBaseParts = (parts: InventoryBasePart[]) =>
-  parts.map((p) => `${TYPE_LABEL[p.type] ?? p.type} ${hhmm(p.inventoryDate)} · ${p.count}`).join(" + ");
+export const describeBaseParts = (parts: InventoryBasePart[] | null | undefined) =>
+  (parts ?? []).map((p) => `${TYPE_LABEL[p.type] ?? p.type} ${hhmm(p.inventoryDate)} · ${p.count}`).join(" + ");
 
 /** Texto del último movimiento: "17/11 11:20 · En ruta" / "· DEX 08 · Cliente ausente". */
 export function describeMovement(
