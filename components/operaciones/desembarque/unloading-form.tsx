@@ -1377,6 +1377,7 @@ function UnloadingCapture({
                     groupBy={view.groupBy}
                     showRowNumbers={view.showRowNumbers}
                     alertDay={alertDay}
+                    receivingNow
                     renderExtra={renderAlreadyFinal}
                     onRemove={handleRemovePackage}
                     onCompleteData={handleOpenCompleteData as any}

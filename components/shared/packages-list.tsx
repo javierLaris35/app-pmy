@@ -56,6 +56,8 @@ interface PackagesListProps {
    * Operaciones → Nueva salida. Solo si hay más de un grupo; si no, lista normal.
    */
   carrierBlocks?: boolean;
+  /** Se están recibiendo AHORA (desembarque/recepción): sin fecha de recepción, cuenta hoy. */
+  receivingNow?: boolean;
 
   className?: string;
 }
@@ -96,6 +98,7 @@ export function PackagesList({
   renderExtra,
   renderTrailing,
   carrierBlocks = false,
+  receivingNow = false,
   className,
 }: PackagesListProps) {
   const [searchTerm, setSearchTerm] = useState("");
@@ -190,6 +193,7 @@ export function PackagesList({
           isLoading={isLoading}
           index={rowNumber}
           alertDay={alertDay}
+          receivingNow={receivingNow}
           extra={renderExtra?.(pkg)}
           trailing={renderTrailing?.(pkg)}
         />
