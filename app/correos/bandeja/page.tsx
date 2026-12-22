@@ -1,7 +1,8 @@
 "use client";
 
 import { PmyLoader, PmySpinner } from "@/components/ui/pmy-loader";
-import React, { useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import React, { useEffect, useMemo, useState } from "react";
 import { PaginationState } from "@tanstack/react-table";
 import { DataTable } from "@/components/data-table/data-table";
 import { AppLayout } from "@/components/app-layout";
@@ -25,7 +26,12 @@ import { VIEW_LABEL, hmoDay } from "@/components/bandeja-correos/labels";
 import { InboxSearch } from "@/components/bandeja-correos/lookup/inbox-search";
 import { LookupSheet, LookupView } from "@/components/bandeja-correos/lookup/lookup-sheet";
 import { EmailHighlight, EmailRef } from "@/lib/types/inbox-lookup";
-import { Inbox, RefreshCw, CalendarRange } from "lucide-react";
+import { RequestsView } from "@/components/bandeja-correos/requests/requests-view";
+import { REQUEST_STATE, REQUEST_TYPE } from "@/components/bandeja-correos/requests/labels";
+import { useRequests } from "@/hooks/services/inbox/use-inbox-requests";
+import { RequestView } from "@/lib/types/inbox-requests";
+import { FilterChip } from "@/components/ui/filter-chip";
+import { Inbox, RefreshCw, CalendarRange, Search } from "lucide-react";
 
 const VIEWS: InboxView[] = ["falta_confirmar", "listos", "subidos", "todos", "ignorado"];
 const EMPTY: Record<InboxView, string> = {
@@ -36,11 +42,35 @@ const EMPTY: Record<InboxView, string> = {
   ignorado: "No hay correos ignorados",
 };
 
+const TYPE_OPTIONS = Object.entries(REQUEST_TYPE).map(([value, t]) => ({ value, label: t.label }));
+const STATE_OPTIONS = Object.entries(REQUEST_STATE).filter(([v]) => v !== "resuelta").map(([value, s]) => ({ value, label: s.label }));
+
 const CARRIER_LABEL: Record<InboxCarrier, string> = { fedex: "FedEx", dhl: "DHL" };
 
 function BandejaCorreosPage() {
   const user = useAuthStore((s) => s.user);
   const canConfigure = hasPermission(user, "correo.configurar");
+
+  // "Para subir" (archivos de consolidados) o "Solicitudes" (peticiones sobre guías concretas).
+  const [mode, setMode] = useState<"subir" | "solicitudes">("subir");
+  const [reqView, setReqView] = useState<RequestView>("abiertas");
+  const [reqId, setReqId] = useState<string | null>(null);
+  const [reqQ, setReqQ] = useState("");
+  const [reqTypes, setReqTypes] = useState<string[]>([]);
+  const [reqStates, setReqStates] = useState<string[]>([]);
+  // Enlace del WhatsApp o de la campana: ?modo=solicitudes&solicitud=<id>.
+  const params = useSearchParams();
+  useEffect(() => {
+    if (params.get("modo") !== "solicitudes") return;
+    setMode("solicitudes");
+    setReqId(params.get("solicitud"));
+  }, [params]);
+  /** El enlace se puede copiar o recargar y regresa a lo mismo. */
+  const syncUrl = (m: typeof mode, id: string | null) => {
+    const url = m === "solicitudes" ? `?modo=solicitudes${id ? `&solicitud=${id}` : ""}` : window.location.pathname;
+    window.history.replaceState(window.history.state, "", url);
+  };
+  const openRequest = (id: string | null) => { setReqId(id); syncUrl("solicitudes", id); };
 
   const [carrier, setCarrier] = useState<InboxCarrier>("fedex");
   const [view, setView] = useState<InboxView>("falta_confirmar");
@@ -75,6 +105,7 @@ function BandejaCorreosPage() {
     page: pagination.pageIndex + 1,
     pageSize: pagination.pageSize,
   });
+  const openRequests = useRequests({ view: "abiertas", carrier, subsidiaryId: subsidiaryId || undefined, from, to }).data?.counts.abiertas ?? 0;
   const columns = useMemo(() => getInboxColumns(), []);
 
   const resetPage = () => setPagination((p) => ({ ...p, pageIndex: 0 }));
@@ -99,9 +130,34 @@ function BandejaCorreosPage() {
         <OperationHeader
           icon={Inbox}
           title="Bandeja de correos"
-          description="Archivos de FedEx y DHL que llegan a sistemas@, listos para subir"
+          description="Archivos para subir y solicitudes de FedEx y DHL"
           actions={
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <div className="inline-flex rounded-md border bg-white p-0.5" role="tablist" aria-label="Tipo de correos">
+                {([["subir", "Para subir"], ["solicitudes", "Solicitudes"]] as const).map(([m, label]) => (
+                  <button
+                    key={m}
+                    type="button"
+                    role="tab"
+                    aria-selected={mode === m}
+                    onClick={() => { setMode(m); setReqId(null); syncUrl(m, null); }}
+                    className={cn("inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded px-3 text-sm font-medium transition-colors", mode === m ? "bg-primary text-primary-foreground" : "text-slate-600 hover:bg-slate-100")}
+                  >
+                    {label}
+                    {m === "solicitudes" && openRequests > 0 && <span title="Abiertas" className={cn("rounded-full px-1.5 text-[11px] tabular-nums", mode === m ? "bg-white/25" : "bg-red-100 text-red-700")}>{openRequests}</span>}
+                  </button>
+                ))}
+              </div>
+              {mode === "solicitudes" && (
+                <>
+                  <div className="relative">
+                    <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                    <Input value={reqQ} onChange={(e) => setReqQ(e.target.value)} placeholder="Guía, asunto o remitente" aria-label="Buscar solicitud" className="h-9 w-52 pl-8" />
+                  </div>
+                  <FilterChip title="Qué piden" options={TYPE_OPTIONS} selected={reqTypes} onChange={setReqTypes} searchable={false} className="h-9" />
+                  <FilterChip title="Estado" options={STATE_OPTIONS} selected={reqStates} onChange={setReqStates} searchable={false} className="h-9" />
+                </>
+              )}
               <div className="w-56">
                 <SucursalSelector
                   value={subsidiaryId}
@@ -111,8 +167,12 @@ function BandejaCorreosPage() {
                   }}
                 />
               </div>
+              {(mode === "subir" || reqView !== "abiertas") && (
+                <>
               <Input type="date" value={from} max={to} onChange={(e) => { setFrom(e.target.value); resetPage(); }} className="h-9 w-36" aria-label="Desde" />
               <Input type="date" value={to} min={from} onChange={(e) => { setTo(e.target.value); resetPage(); }} className="h-9 w-36" aria-label="Hasta" />
+                </>
+              )}
               {canConfigure && (
                 <Button size="sm" className="gap-2 whitespace-nowrap" onClick={handleSync} disabled={syncing}>
                   {syncing ? <PmySpinner className="h-4 w-4" /> : <RefreshCw className="h-4 w-4" />} Revisar correo ahora
@@ -122,6 +182,23 @@ function BandejaCorreosPage() {
           }
         />
 
+        {mode === "solicitudes" ? (
+          <RequestsView
+            carrier={carrier}
+            onCarrierChange={(c) => { setCarrier(c); resetPage(); }}
+            view={reqView}
+            onViewChange={(v) => { setReqView(v); if (v === "resueltas") setReqStates([]); }}
+            subsidiaryId={subsidiaryId}
+            from={from}
+            to={to}
+            q={reqQ}
+            types={reqTypes}
+            states={reqStates}
+            openId={reqId}
+            onOpen={openRequest}
+          />
+        ) : (
+          <>
         <InboxSearch
           onOpenEmail={(e, found) => openEmail(e, found, false)}
           onOpenConsolidated={(query) => pushLookup({ kind: "cons", query }, true)}
@@ -202,6 +279,8 @@ function BandejaCorreosPage() {
             }}
             activeRowId={(r) => r.id === openId}
           />
+        )}
+          </>
         )}
 
         <InboxDetailSheet

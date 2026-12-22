@@ -36,6 +36,7 @@ const GeocodePanel = dynamic(() => import("@/components/configuracion/geocode-pa
 const ServerStatsPanel = dynamic(() => import("@/components/configuracion/server-stats-panel").then((m) => m.ServerStatsPanel), { ssr: false, loading: PanelFallback })
 const ServerLogsPanel = dynamic(() => import("@/components/configuracion/server-logs-panel").then((m) => m.ServerLogsPanel), { ssr: false, loading: PanelFallback })
 const ServerBackupPanel = dynamic(() => import("@/components/configuracion/server-backup-panel").then((m) => m.ServerBackupPanel), { ssr: false, loading: PanelFallback })
+const RequestsPanel = dynamic(() => import("@/components/configuracion/requests-panel").then((m) => m.RequestsPanel), { ssr: false, loading: PanelFallback })
 const InboxPanel = dynamic(() => import("@/components/configuracion/inbox-panel").then((m) => m.InboxPanel), { ssr: false, loading: PanelFallback })
 const ZipCoveragePanel = dynamic(() => import("@/components/configuracion/zip-coverage-panel").then((m) => m.ZipCoveragePanel), { ssr: false, loading: PanelFallback })
 const ServerPowerPanel = dynamic(() => import("@/components/configuracion/server-power-panel").then((m) => m.ServerPowerPanel), { ssr: false, loading: PanelFallback })
@@ -150,9 +151,11 @@ function ConfiguracionPage() {
                 <TabsList>
                   <TabsTrigger value="buzon">Lectura del buzón</TabsTrigger>
                   <TabsTrigger value="cobertura">Cobertura (CP)</TabsTrigger>
+                  <TabsTrigger value="solicitudes">Solicitudes</TabsTrigger>
                 </TabsList>
                 <TabsContent value="buzon"><InboxPanel /></TabsContent>
                 <TabsContent value="cobertura"><ZipCoveragePanel /></TabsContent>
+                <TabsContent value="solicitudes"><RequestsPanel /></TabsContent>
               </Tabs>
             )}
 

@@ -24,7 +24,7 @@ const CHANNEL: Record<SendLogItem["channel"], { label: string; icon: typeof Bell
   campana: { label: "Campana", icon: Bell },
   correo: { label: "Correo", icon: Mail },
 };
-const ORIGIN: Record<SendLogItem["origin"], string> = { alerta: "Alerta automática", subida: "Aviso de subida", manual: "Aviso manual" };
+const ORIGIN: Record<SendLogItem["origin"], string> = { alerta: "Alerta automática", subida: "Aviso de subida", manual: "Aviso manual", solicitud: "Solicitud prioritaria" };
 const STATUS: Record<SendLogItem["status"], { label: string; cls: string }> = {
   enviado: { label: "Enviado", cls: "border-emerald-200 bg-emerald-50 text-emerald-700" },
   en_cola: { label: "Al servidor de correo", cls: "border-sky-200 bg-sky-50 text-sky-700" },
@@ -144,6 +144,7 @@ function HistorialAvisosPage() {
               <SelectItem value="todos" className="text-xs">Todos los orígenes</SelectItem>
               <SelectItem value="alerta" className="text-xs">Alerta automática</SelectItem>
               <SelectItem value="subida" className="text-xs">Aviso de subida</SelectItem>
+              <SelectItem value="solicitud" className="text-xs">Solicitud prioritaria</SelectItem>
               <SelectItem value="manual" className="text-xs">Aviso manual</SelectItem>
             </SelectContent>
           </Select>

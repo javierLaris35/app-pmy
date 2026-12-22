@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Activity, ChevronDown, ChevronsDown, ChevronsUp, Download, FileSpreadsheet, FileText, Flame, GanttChart, List, Radar, RefreshCw, ScanLine, Search, Wallet } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -15,7 +16,7 @@ import { toast } from "@/lib/toast";
 import { useAuthStore } from "@/store/auth.store";
 import {
   ROUTE_COLORS, hm, dexLabel, titleCase, DEX_STATUSES, SEVERITY_LABEL, SEVERITY_RANK, money, todayHmo,
-  type LiveRoute, type LiveStop,
+  maxPriorityCount, type LiveRoute, type LiveStop,
 } from "@/lib/services/monitoring/live-v2";
 import {
   estimateDriver, nextProbableStop, stopLL, visitedInOrder, type DriverEstimate, type LL,
@@ -136,8 +137,20 @@ export function LiveTower() {
 
   // Orden de tarjetas: por urgencia (semáforo) o por hora de salida.
   const [sortBy, setSortBy] = useState<"sev" | "dep">("sev");
-  const cards = useMemo(() => sortBy === "dep" ? models : models.slice().sort((a, b) =>
-    SEVERITY_RANK[a.route.severity ?? "normal"] - SEVERITY_RANK[b.route.severity ?? "normal"] || (b.route.alerts?.length ?? 0) - (a.route.alerts?.length ?? 0)), [models, sortBy]);
+  const [onlyPrio, setOnlyPrio] = useState(false);
+  useEffect(() => { setOnlyPrio(false); }, [subsidiaryId, date]);
+  // El filtro no aplica si ya no quedan rutas con prioridad máxima.
+  const prioModels = useMemo(() => models.filter((m) => maxPriorityCount(m.route) > 0), [models]);
+  const shown = onlyPrio && prioModels.length ? prioModels : models;
+  const cards = useMemo(() => sortBy === "dep" ? shown : shown.slice().sort((a, b) =>
+    Number(maxPriorityCount(b.route) > 0) - Number(maxPriorityCount(a.route) > 0) || SEVERITY_RANK[a.route.severity ?? "normal"] - SEVERITY_RANK[b.route.severity ?? "normal"] || (b.route.alerts?.length ?? 0) - (a.route.alerts?.length ?? 0)), [shown, sortBy]);
+  const togglePrio = () => {
+    if (onlyPrio) { setOnlyPrio(false); return; }
+    setOnlyPrio(true);
+    if (!prioModels.some((m) => m.route.id === selRoute)) selectRoute(prioModels[0].route.id);
+    setDock("stops"); if (dockH < 120) setDockH(DOCK_DEFAULT);
+    setStopsJump((j) => ({ tab: "max", n: (j?.n ?? 0) + 1 }));
+  };
   // Saltar a una pestaña de la tabla de paradas desde el resumen.
   const [stopsJump, setStopsJump] = useState<{ tab: StopsTab; n: number } | null>(null);
   const jumpTo = (tab: StopsTab) => {
@@ -261,9 +274,23 @@ export function LiveTower() {
       <div className="mb-2 flex flex-wrap items-center gap-2 lg:hidden">{filters}</div>
 
       <div ref={wrapRef} style={{ height: wrapH ?? undefined }} className="isolate -mx-4 -mb-4 -mt-3 flex h-[calc(100dvh-8rem)] flex-col overflow-hidden md:-mx-6 md:-mb-6 md:-mt-4">
+        {!!board?.priority?.total && (
+          <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-b border-red-200 bg-red-50 px-4 py-1.5 text-sm">
+            <Link href="/correos/bandeja?modo=solicitudes" className="flex items-center gap-1.5 font-semibold text-red-800 hover:underline"><Flame className="h-4 w-4" />Prioridad máxima</Link>
+            <span><b>{board.priority.total}</b> {board.priority.total === 1 ? "guía" : "guías"}</span>
+            {([["delivered", "entregadas", "text-green-700"], ["onRoute", "en ruta", ""], ["inWarehouse", "en bodega", ""], ["review", "por revisar", "text-amber-800"], ["notLocated", "sin localizar", "text-red-700"], ["returned", "devueltas a FedEx", "text-slate-600"]] as const)
+              .filter(([k]) => board.priority![k] > 0)
+              .map(([k, l, c]) => <span key={k} className={c}><b>{board.priority![k]}</b> {l}</span>)}
+            {prioModels.length > 0 && (
+              <button type="button" aria-pressed={onlyPrio} onClick={togglePrio} className={cn("ml-auto rounded-full border px-3 py-0.5 text-xs font-semibold", onlyPrio ? "border-red-600 bg-red-600 text-white" : "bg-white hover:bg-red-100")}>
+                {onlyPrio ? "Ver todas las rutas" : "Ver solo prioridad máxima"}
+              </button>
+            )}
+          </div>
+        )}
         {/* MAPA */}
         <section className="relative min-h-0 flex-1">
-          <LiveMap board={board} models={models} selectedRouteId={selRoute} selectedStopKey={selStop}
+          <LiveMap board={board} models={shown} selectedRouteId={selRoute} selectedStopKey={selStop}
             onSelectRoute={selectRoute} onSelectStop={(r, s) => selectStop(r, s, false)} onContactStop={(r, s) => contactStop(r, s)} focus={focus} fitRoute={fit} sizeKey={dockH} />
 
           <div className="absolute bottom-3 left-3 top-3 z-[500] flex w-80 flex-col gap-2.5">
@@ -414,7 +441,7 @@ export function LiveTower() {
             {loading
               ? <div className="flex items-center justify-center gap-2 p-6 text-sm text-muted-foreground"><PmySpinner className="h-4 w-4 text-primary" />Cargando rutas…</div>
               : dock === "lanes"
-              ? <LanesDock models={models} date={date} now={now} selectedRouteId={selRoute} selectedStopKey={selStop} onSelectRoute={selectRoute} onSelectStop={(r, s) => selectStop(r, s)} />
+              ? <LanesDock models={shown} date={date} now={now} selectedRouteId={selRoute} selectedStopKey={selStop} onSelectRoute={selectRoute} onSelectStop={(r, s) => selectStop(r, s)} />
               : selModel
                 ? <StopsTable model={selModel} date={date} now={now} jump={stopsJump} onPrio={(st) => contactDriver(selModel.route.id, st)} selectedStopKey={selStop} onSelectStop={(s) => selectStop(selModel.route.id, s)} onContact={(st) => contactStop(selModel.route.id, st.stopKey)} />
                 : <p className="p-6 text-center text-sm text-muted-foreground">Selecciona una ruta.</p>}
