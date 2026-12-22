@@ -2,11 +2,11 @@
 
 import { Fragment, useEffect, useMemo, useState } from "react";
 import * as XLSX from "xlsx";
-import { ChevronDown, ChevronUp, FileSpreadsheet, MessageCircle, Phone, Siren } from "lucide-react";
+import { ChevronDown, ChevronUp, FileSpreadsheet, Flame, MessageCircle, Phone, Siren } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn, formatCurrency } from "@/lib/utils";
 import {
-  DEX_STATUSES, STOP_LABEL, dexBreakdown, dexLabel, dexShort, dueBucket, hm, isFinalStatus, money, statusLabel, titleCase,
+  DEX_STATUSES, STOP_LABEL, dexBreakdown, dexLabel, dexShort, dueBucket, hm, isFinalStatus, isMaxPriority, money, statusLabel, titleCase,
   type DueBucket,
   type LiveStop, type LivePackage,
 } from "@/lib/services/monitoring/live-v2";
@@ -17,7 +17,7 @@ const prevLabel = (pv: { status: string; exceptionCode: string | null; at: strin
   `Intento anterior: ${dexLabel(pv.status, pv.exceptionCode)} · ${new Date(pv.at).toLocaleDateString("es-MX", { timeZone: "America/Hermosillo", day: "numeric", month: "short" })} ${hm(pv.at)}`;
 
 
-export type StopsTab = "all" | "pend" | "done" | "dex" | "due" | "risk" | "noscan";
+export type StopsTab = "all" | "pend" | "done" | "dex" | "due" | "risk" | "noscan" | "max";
 type Tab = StopsTab;
 
 const dmy = (iso: string) => new Date(iso).toLocaleDateString("es-MX", { timeZone: "America/Hermosillo", day: "numeric", month: "short" });
@@ -88,6 +88,8 @@ export function StopsTable({ model, date, now, jump, onPrio, selectedStopKey, on
   const ordered = useMemo(() => {
     const r = model.route, from = model.est.pos;
     const pend = r.stops.filter((s) => s.state === "pending" || s.state === "partial").sort((a, b) => {
+      const ma = a.packages.some(isMaxPriority), mb = b.packages.some(isMaxPriority);
+      if (ma !== mb) return ma ? -1 : 1;
       if (a.stopKey === model.next?.stopKey) return -1;
       if (b.stopKey === model.next?.stopKey) return 1;
       const la = stopLL(a), lb = stopLL(b);
@@ -105,15 +107,17 @@ export function StopsTable({ model, date, now, jump, onPrio, selectedStopKey, on
     due: (s) => s.packages.some(isDue),
     risk: (s) => s.packages.some(atRisk),
     noscan: (s) => s.packages.some(noScan),
+    max: (s) => s.packages.some((p) => !!p.maxPriority),
   };
   const rows = ordered.filter(F[tab]);
-  const TABS: [Tab, string][] = [["all", "Todas"], ["pend", "Pendientes"], ["done", "Entregadas"], ["dex", "DEX"], ["due", "Vencen hoy"], ["risk", "En riesgo LD"], ...(scanApplies ? [["noscan", `Sin scan ${scanCode}`] as [Tab, string]] : [])];
+  const TABS: [Tab, string][] = [["all", "Todas"], ...(ordered.some(F.max) ? [["max", "Prioridad máxima"] as [Tab, string]] : []), ["pend", "Pendientes"], ["done", "Entregadas"], ["dex", "DEX"], ["due", "Vencen hoy"], ["risk", "En riesgo LD"], ...(scanApplies ? [["noscan", `Sin scan ${scanCode}`] as [Tab, string]] : [])];
 
   const exportXlsx = () => {
     const data = ordered.flatMap((s) => s.packages.map((p) => ({
       Parada: s.sequence ?? "", Llegada: hm(s.arrivalAt), Destinatario: s.recipientName, Dirección: s.recipientAddress, CP: s.recipientZip,
       Guía: p.trackingNumber, Paquetería: (p.carrier ?? "").toUpperCase(), Tipo: p.isCharge ? "F2" : "Normal", "Escaneo hoy": !scanApplies || p.carrier !== "fedex" ? "" : p.hasScanToday ? "Sí" : "No", Estatus: dexLabel(p.status, p.exceptionCode), "Intento anterior": p.previous ? prevLabel(p.previous).replace("Intento anterior: ", "") : "", "Hora estatus": hm(p.statusAt),
       Compromiso: p.commitDateTime ? new Date(p.commitDateTime).toLocaleString("es-MX", { timeZone: "America/Hermosillo" }) : "",
+      "Prioridad máxima": p.maxPriority ? "Sí" : "",
       Teléfono: p.recipientPhone ?? "",
       Cobro: p.payment?.amount ?? "",
     })));
@@ -142,7 +146,7 @@ export function StopsTable({ model, date, now, jump, onPrio, selectedStopKey, on
           </thead>
           <tbody>
             {rows.map((s) => {
-              const isOpen = open.has(s.stopKey), sel = selectedStopKey === s.stopKey, sd = stopDue(s), risky = s.packages.some(atRisk);
+              const isOpen = open.has(s.stopKey), sel = selectedStopKey === s.stopKey, sd = stopDue(s), risky = s.packages.some(atRisk), isMax = s.packages.some(isMaxPriority);
               const carriers = [...new Set(s.packages.map((p) => p.carrier).filter(Boolean))] as string[];
               const pay = s.packages.reduce((a, p) => a + (p.payment?.amount ?? 0), 0), payAllIn = s.packages.every((p) => !(p.payment?.amount) || p.status.startsWith("entregado"));
               const sNoScan = s.packages.some(noScan), sScan = scanApplies && s.packages.some((p) => p.carrier === "fedex" && p.hasScanToday);
@@ -150,13 +154,13 @@ export function StopsTable({ model, date, now, jump, onPrio, selectedStopKey, on
                 <Fragment key={s.stopKey}>
                   <tr data-lv2-stop={s.stopKey}
                     onClick={() => { if (sel) setOpen((o) => { const n = new Set(o); n.has(s.stopKey) ? n.delete(s.stopKey) : n.add(s.stopKey); return n; }); else onSelectStop(s.stopKey); }}
-                    className={cn("cursor-pointer border-b hover:bg-muted/40", sel && "bg-amber-50 shadow-[inset_3px_0_0_hsl(39_100%_50%)]")}>
+                    className={cn("cursor-pointer border-b hover:bg-muted/40", isMax && "bg-red-50/70", sel && "bg-amber-50 shadow-[inset_3px_0_0_hsl(39_100%_50%)]")}>
                     <td className="px-4 py-1.5 text-xs text-muted-foreground">
                       {s.sequence ?? (s.stopKey === model.next?.stopKey ? <span className="rounded bg-sky-600 px-1 text-[10px] font-semibold text-white">SIG</span> : "—")}
                     </td>
                     <td className="font-mono text-xs">{hm(s.arrivalAt)}</td>
                     <td className="max-w-0 py-1.5 pr-2">
-                      <div className="truncate font-medium">{titleCase(s.recipientName) || "Sin nombre"}</div>
+                      <div className="truncate font-medium">{isMax && <span className="mr-1.5 inline-flex items-center gap-0.5 rounded bg-red-600 px-1 align-middle text-[10px] font-bold text-white"><Flame className="h-2.5 w-2.5" />MÁXIMA</span>}{titleCase(s.recipientName) || "Sin nombre"}</div>
                       <div className="truncate text-xs text-muted-foreground">
                         {s.recipientAddress} · CP {s.recipientZip}
                         {s.lat == null ? <span className="text-amber-700"> · sin ubicación</span> : s.approx ? <span className="text-amber-700"> · aprox.</span> : null}
@@ -181,9 +185,9 @@ export function StopsTable({ model, date, now, jump, onPrio, selectedStopKey, on
                     <td><DueChip b={sd?.b ?? null} iso={sd?.iso ?? null} now={now} /></td>
                     <td className="text-xs">{pay > 0 ? <span className={cn("font-semibold", payAllIn ? "text-teal-700" : "text-amber-700")} title={payAllIn ? "Cobrado (en mano)" : "Por cobrar"}>{money(pay)}</span> : <span className="text-muted-foreground">—</span>}</td>
                     <td className="pr-3">
-                      {s.recipientPhone || risky ? (
+                      {s.recipientPhone || risky || isMax ? (
                         <span className="flex items-center justify-end gap-0.5">
-                          {risky && (
+                          {(risky || isMax) && (
                             <button type="button" title="Avisar al chofer: Prioridad de entrega" onClick={(e) => { e.stopPropagation(); onPrio(s); }}
                               className="mr-0.5 flex h-[26px] items-center gap-1 rounded-md border border-rose-300 px-1.5 text-[10.5px] font-semibold text-rose-700 hover:bg-rose-600 hover:text-white">
                               <Siren className="h-3 w-3" />Avisar
@@ -203,6 +207,7 @@ export function StopsTable({ model, date, now, jump, onPrio, selectedStopKey, on
                       <td className="py-1 font-mono">{isFinalStatus(p.status) ? hm(p.statusAt) : ""}</td>
                       <td className="py-1">
                         <span className="font-mono">{p.trackingNumber}</span>{p.isCharge && <span className="ml-1 rounded bg-violet-100 px-1 text-[10px] text-violet-800">F2</span>}
+                        {p.maxPriority && <a href={`/correos/bandeja?modo=solicitudes&solicitud=${p.maxPriority.requestId}`} title={p.maxPriority.subject} className="ml-2 font-medium text-red-700 hover:underline">Ver solicitud{p.maxPriority.driverNotified ? " · chofer avisado" : ""}</a>}
                         {p.payment && p.payment.amount > 0 && <span className="ml-2 font-medium text-amber-700">COD {formatCurrency(p.payment.amount)}</span>}
                       </td>
                       <td />

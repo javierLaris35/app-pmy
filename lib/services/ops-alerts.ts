@@ -158,7 +158,7 @@ export interface SendLogItem {
   id: string;
   createdAt: string;
   channel: "whatsapp" | "campana" | "correo";
-  origin: "alerta" | "subida" | "manual";
+  origin: "alerta" | "subida" | "manual" | "solicitud";
   recipientType: "grupo" | "numero" | "usuario";
   recipientId: string;
   recipientName: string | null;

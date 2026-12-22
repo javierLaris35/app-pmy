@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 import { CircleCheck, Flame, Info, MessageCircle, Phone, Timer, TriangleAlert, Truck } from "lucide-react";
 import {
   SEVERITY_LABEL, alertText, dexBreakdown, dexShort, durLabel, hm, money, titleCase, vehicleLabel,
-  type LivePackage, type LiveRoute, type RouteAlert, type RouteSeverity,
+  maxPriorityCount, type LivePackage, type LiveRoute, type RouteAlert, type RouteSeverity,
 } from "@/lib/services/monitoring/live-v2";
 
 const SEV_CLS: Record<RouteSeverity, string> = {
@@ -122,6 +122,7 @@ export function RouteCard({ route, color, selected, onClick, detail, onDetail, o
   onContactDriver: (channel: "call" | "whatsapp") => void;
 }) {
   const t = route.totals;
+  const prio = maxPriorityCount(route);
   const hasPhone = route.drivers.some((d) => d.phone);
   const el = elapsedMinutes(route, now);
   const closed = route.phase === "closed";
@@ -155,6 +156,10 @@ export function RouteCard({ route, color, selected, onClick, detail, onDetail, o
           </span>
         )}
       </div>
+
+      {prio > 0 && (
+        <div className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-red-600 px-2 py-0.5 text-[10.5px] font-bold text-white"><Flame className="h-3 w-3" />{prio} de prioridad máxima</div>
+      )}
 
       <div className="mt-2 flex items-center gap-1.5">
         {route.severity && <SeverityPill severity={route.severity} />}

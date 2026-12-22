@@ -26,7 +26,13 @@ export interface LivePackage {
   carrier?: string | null;
   /** Tiene el escaneo de la sucursal (67/44, de su config) del día de hoy. */
   hasScanToday?: boolean;
+  /** Viene en una solicitud abierta de la Bandeja: va antes que todas. */
+  maxPriority?: { requestId: string; type: string; subject: string; deadlineAt: string | null; driverNotified: boolean } | null;
 }
+
+/** Guía de prioridad máxima que todavía no se entrega. */
+export const isMaxPriority = (p: LivePackage): boolean => !!p.maxPriority && !p.status.startsWith("entregado");
+export const maxPriorityCount = (r: Pick<LiveRoute, "stops">): number => r.stops.reduce((n, s) => n + s.packages.filter(isMaxPriority).length, 0);
 
 export type RouteSeverity = "crit" | "warn" | "normal" | "done";
 export interface RouteAlert {
@@ -116,6 +122,8 @@ export interface LiveBoard {
   subsidiary: { id: string; name: string | null; lat: number | null; lng: number | null };
   date: string;
   generatedAt: string;
+  /** Guías de solicitudes abiertas de la sucursal; solo viendo hoy. */
+  priority?: { total: number; delivered: number; returned: number; onRoute: number; inWarehouse: number; review: number; notLocated: number } | null;
   routes: LiveRoute[];
 }
 
