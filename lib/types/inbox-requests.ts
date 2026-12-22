@@ -2,7 +2,9 @@ import { InboxCarrier } from "./inbox";
 
 export type RequestType = "entregar" | "regresar" | "localizar" | "aclarar" | "referencias" | "otro";
 export type RequestSituation = "atender" | "revisar" | "no_se_hace";
-export type RequestView = "abiertas" | "resueltas" | "todas";
+export type RequestView = "por_responder" | "respondidas" | "resueltas" | "todas";
+/** volvio_a_escribir = ya habíamos respondido y mandaron otro correo. */
+export type RequestAnswerState = "sin_respuesta" | "respondida" | "volvio_a_escribir";
 
 export interface RequestListItem {
   id: string;
@@ -18,6 +20,11 @@ export interface RequestListItem {
   lastMessageAt: string;
   deadlineAt: string | null;
   status: "abierta" | "resuelta";
+  answerState: RequestAnswerState;
+  answeredAt: string | null;
+  answeredByName: string | null;
+  /** Se respondió antes del límite; null = sin límite o sin responder. */
+  inTime: boolean | null;
   managerNotifiedAt: string | null;
   managerError: string | null;
   trackings: string[];
@@ -27,7 +34,7 @@ export interface RequestListItem {
 }
 
 export interface RequestListResult {
-  counts: { abiertas: number; resueltas: number };
+  counts: { porResponder: number; respondidas: number; resueltas: number };
   items: RequestListItem[];
 }
 
@@ -97,8 +104,16 @@ export interface RequestDetail {
     subsidiaryName: string | null;
     subsidiarySource: "guias" | "correo" | "manual" | null;
     receivedAt: string;
+    lastMessageAt: string;
     deadlineAt: string | null;
     status: "abierta" | "resuelta";
+    answerState: RequestAnswerState;
+    firstAnsweredAt: string | null;
+    answeredAt: string | null;
+    answeredByName: string | null;
+    inTime: boolean | null;
+    /** Cuándo se cierra sola si no vuelven a escribir. */
+    autoCloseAt: string | null;
     resolvedAt: string | null;
     resolvedByName: string | null;
     resolvedNote: string | null;
@@ -106,7 +121,8 @@ export interface RequestDetail {
     managerNotifiedAt: string | null;
     managerError: string | null;
   };
-  messages: { id: string; subject: string; fromAddress: string; fromName: string | null; receivedAt: string; textTop: string | null }[];
+  /** Correos del hilo y respuestas nuestras, del más viejo al más nuevo. */
+  conversation: { id: string; own: boolean; manual: boolean; from: string; at: string; text: string | null }[];
   sends: RequestSend[];
   guides: RequestGuide[];
 }
@@ -123,4 +139,5 @@ export interface RequestSettings {
   managersEnabledAt: string | null;
   rules: RequestRule[];
   forwarders: string[];
+  autoCloseDays: number;
 }

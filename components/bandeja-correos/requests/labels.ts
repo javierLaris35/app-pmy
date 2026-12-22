@@ -16,23 +16,29 @@ export const SITUATION: Record<RequestSituation, { label: string; cls: string }>
   no_se_hace: { label: "No se hace", cls: "border-slate-200 bg-slate-100 text-slate-500" },
 };
 
-export const REQUEST_VIEW: Record<RequestView, string> = { abiertas: "Abiertas", resueltas: "Resueltas", todas: "Todas" };
+export const REQUEST_VIEW: Record<RequestView, string> = { por_responder: "Por responder", respondidas: "Respondidas", resueltas: "Resueltas", todas: "Todas" };
 
-export type RequestState = "sin_sucursal" | "revisar" | "vencida" | "en_ruta" | "proceso" | "resuelta";
+export const carrierName = (c: RequestListItem["carrier"]) => (c === "dhl" ? "DHL" : "FedEx");
+
+export type RequestState = "sin_sucursal" | "volvio" | "revisar" | "respondida" | "vencida" | "en_ruta" | "proceso" | "resuelta";
 export const REQUEST_STATE: Record<RequestState, { label: string; cls: string }> = {
   sin_sucursal: { label: "Falta sucursal", cls: "border-amber-200 bg-amber-50 text-amber-800" },
+  volvio: { label: "Volvieron a escribir", cls: "border-orange-300 bg-orange-50 text-orange-800" },
   revisar: { label: "Por revisar", cls: "border-amber-200 bg-amber-50 text-amber-800" },
+  respondida: { label: "Respondida", cls: "border-emerald-200 bg-emerald-50 text-emerald-700" },
   vencida: { label: "Límite vencido", cls: "border-red-200 bg-red-50 text-red-700" },
   en_ruta: { label: "En ruta", cls: "border-sky-200 bg-sky-50 text-sky-700" },
-  proceso: { label: "En proceso", cls: "border-slate-200 bg-slate-50 text-slate-600" },
+  proceso: { label: "Falta responder", cls: "border-amber-200 bg-amber-50 text-amber-800" },
   resuelta: { label: "Resuelta", cls: "border-emerald-200 bg-emerald-50 text-emerald-700" },
 };
 
 /** Lo más urgente que le falta a la solicitud. */
-export function requestState(r: Pick<RequestListItem, "status" | "subsidiaryId" | "type" | "guides" | "deadlineAt">, now = Date.now()): RequestState {
+export function requestState(r: Pick<RequestListItem, "status" | "subsidiaryId" | "type" | "guides" | "deadlineAt" | "answerState">, now = Date.now()): RequestState {
   if (r.status === "resuelta") return "resuelta";
   if (!r.subsidiaryId) return "sin_sucursal";
+  if (r.answerState === "volvio_a_escribir") return "volvio";
   if (r.type === "otro" || r.guides.revisar > 0) return "revisar";
+  if (r.answerState === "respondida") return "respondida";
   if (r.deadlineAt && Date.parse(r.deadlineAt) < now) return "vencida";
   return r.guides.enRuta > 0 ? "en_ruta" : "proceso";
 }

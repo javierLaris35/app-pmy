@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -15,16 +15,16 @@ import { useAuthStore } from "@/store/auth.store";
 import { hasPermission, isSuperRole } from "@/lib/access/permissions";
 import { inboxErrorText } from "@/lib/services/inbox";
 import {
-  chooseRequestRecord, downloadRequestExcel, notifyRequest, reopenRequest, resolveRequest, setRequestSubsidiary, setRequestType, validateRequest,
+  chooseRequestRecord, downloadRequestExcel, markRequestAnswered, notifyRequest, reopenRequest, resolveRequest, setRequestSubsidiary, setRequestType, validateRequest,
 } from "@/lib/services/inbox-requests";
 import { RequestDetail, RequestType } from "@/lib/types/inbox-requests";
 import { Subsidiary } from "@/lib/types";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { formatDateTime } from "../labels";
-import { deadlineText, REQUEST_TYPE, SITUATION, timeLeft } from "./labels";
+import { carrierName, deadlineText, REQUEST_TYPE, SITUATION, timeLeft } from "./labels";
 import { RequestGuidesTable } from "./request-guides-table";
-import { AlarmClock, CheckCircle2, FileSpreadsheet, MessageCircle, Radar, RefreshCw, RotateCcw } from "lucide-react";
+import { AlarmClock, CheckCircle2, FileSpreadsheet, MailWarning, MessageCircle, Radar, RefreshCw, Reply, RotateCcw } from "lucide-react";
 
 const SOURCE = { guias: "por sus guías en el sistema", correo: "por el correo", manual: "confirmada por una persona" };
 
@@ -62,14 +62,17 @@ export function RequestDetailSheet({ id, onOpenChange, onChanged }: Props) {
 }
 
 function Body({ data, refresh }: { data: RequestDetail; refresh: () => Promise<void> }) {
-  const { request: r, guides, messages, sends } = data;
+  const { request: r, guides, conversation, sends } = data;
   const user = useAuthStore((s) => s.user);
   const canEdit = hasPermission(user, "correo.subir");
   const canNotify = hasPermission(user, "correo.avisar");
   const [busy, setBusy] = useState<string | null>(null);
   const [changing, setChanging] = useState(false);
-  const [dialog, setDialog] = useState<"notify" | "resolve" | null>(null);
+  const [dialog, setDialog] = useState<"notify" | "resolve" | "answer" | null>(null);
   const [note, setNote] = useState("");
+  // La conversación abre en el mensaje más reciente.
+  const talk = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (talk.current) talk.current.scrollTop = talk.current.scrollHeight; }, [conversation.length]);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(t); }, []);
 
@@ -91,6 +94,9 @@ function Body({ data, refresh }: { data: RequestDetail; refresh: () => Promise<v
   const n = (s: keyof typeof SITUATION) => guides.filter((g) => g.situation === s).length;
   const open = r.status === "abierta";
   const onRoute = guides.filter((g) => g.maxPriority && g.dispatch && !g.dispatch.stale);
+  const carrier = carrierName(r.carrier);
+  const answered = r.answerState === "respondida";
+  const wroteBack = r.answerState === "volvio_a_escribir";
   const drivers = new Set(onRoute.flatMap((g) => g.dispatch!.drivers.map((d) => d.name)));
   const checked = guides.map((g) => g.fedexCheckedAt).filter((x): x is string => !!x).sort().pop();
 
@@ -138,7 +144,26 @@ function Body({ data, refresh }: { data: RequestDetail; refresh: () => Promise<v
           <span>Resuelta {formatDateTime(r.resolvedAt)} {r.resolvedByName ? `por ${r.resolvedByName}` : "automáticamente"}{r.resolvedNote && <>: {r.resolvedNote}</>}</span>
         </div>
       )}
-      {open && r.deadlineAt && (
+      {open && answered && (
+        <div className="flex items-start gap-2 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900">
+          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+          <div>
+            <p><b>Respondida</b> {formatDateTime(r.answeredAt)} por {r.answeredByName}{r.inTime != null && r.deadlineAt && <> · <b>{r.inTime ? "a tiempo" : "tarde"}</b> (límite {deadlineText(r.deadlineAt)})</>}</p>
+            <p className="mt-0.5 text-xs">
+              {r.autoCloseAt ? `Si ${carrier} no vuelve a escribir, se marca resuelta sola el ${deadlineText(r.autoCloseAt)}.`
+                : r.type === "aclarar" || r.type === "referencias" || r.type === "otro" ? "Sigue abierta hasta que alguien la marque resuelta."
+                : "Sigue abierta hasta que sus guías se entreguen o se devuelvan."}
+            </p>
+          </div>
+        </div>
+      )}
+      {open && wroteBack && (
+        <div className="flex items-start gap-2 rounded-md border border-orange-300 bg-orange-50 px-3 py-2 text-sm text-orange-900">
+          <MailWarning className="mt-0.5 h-4 w-4 shrink-0" />
+          <span><b>{carrier} volvió a escribir</b> {formatDateTime(r.lastMessageAt)}, después de nuestra respuesta. Hay que contestar otra vez.</span>
+        </div>
+      )}
+      {open && !answered && r.deadlineAt && (
         <div className={cn("flex items-center gap-2 rounded-md border px-3 py-2 text-sm", Date.parse(r.deadlineAt) - now < 3 * 3_600_000 ? "border-red-200 bg-red-50 text-red-900" : "border-amber-200 bg-amber-50 text-amber-900")}>
           <AlarmClock className="h-4 w-4 shrink-0" />
           <span>Responder antes de <b>{deadlineText(r.deadlineAt)}</b> · {timeLeft(r.deadlineAt, now)}</span>
@@ -183,14 +208,17 @@ function Body({ data, refresh }: { data: RequestDetail; refresh: () => Promise<v
         {isSuperRole(user?.role) && onRoute.length > 0 && (
           <Button size="sm" variant="outline" className="gap-1.5" asChild><Link href="/operaciones/monitoreo-en-vivo"><Radar className="h-4 w-4" /> Monitoreo en vivo</Link></Button>
         )}
+        {canEdit && open && !answered && (
+          <Button size="sm" variant="outline" className="ml-auto gap-1.5" disabled={!!busy} onClick={() => { setNote(""); setDialog("answer"); }}><Reply className="h-4 w-4" /> Ya se respondió por otro medio</Button>
+        )}
         {canEdit && (open ? (
-          <Button size="sm" variant="outline" className="ml-auto gap-1.5" disabled={!!busy} onClick={() => setDialog("resolve")}><CheckCircle2 className="h-4 w-4" /> Marcar resuelta</Button>
+          <Button size="sm" variant="outline" className={cn("gap-1.5", answered && "ml-auto")} disabled={!!busy} onClick={() => { setNote(""); setDialog("resolve"); }}><CheckCircle2 className="h-4 w-4" /> Marcar resuelta</Button>
         ) : (
           <Button size="sm" variant="outline" className="ml-auto gap-1.5" disabled={!!busy} onClick={() => run("reopen", () => reopenRequest(r.id), "Solicitud abierta de nuevo", "No se pudo abrir")}><RotateCcw className="h-4 w-4" /> Volver a abrir</Button>
         ))}
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid gap-4 md:grid-cols-[2fr_3fr]">
         <section className="rounded-md border p-3">
           <h3 className="mb-2 text-sm font-semibold">Mensajes enviados</h3>
           {!sends.length && <p className="text-sm text-slate-500">Todavía no se ha mandado ningún aviso.</p>}
@@ -210,12 +238,14 @@ function Body({ data, refresh }: { data: RequestDetail; refresh: () => Promise<v
           </ul>
         </section>
         <section className="rounded-md border p-3">
-          <h3 className="mb-2 text-sm font-semibold">{messages.length > 1 ? `Correo (${messages.length} mensajes del hilo)` : "Correo"}</h3>
-          <div className="max-h-96 space-y-3 overflow-y-auto">
-            {messages.map((m) => (
-              <div key={m.id} className="border-b pb-2 last:border-0">
-                <p className="text-xs text-slate-500">{m.fromName || m.fromAddress} · {formatDateTime(m.receivedAt)}</p>
-                <p className="mt-1 whitespace-pre-wrap break-words text-sm text-slate-700">{cleanText(m.textTop) || "(sin texto)"}</p>
+          <h3 className="mb-2 text-sm font-semibold">Conversación</h3>
+          <div ref={talk} className="max-h-96 space-y-3 overflow-y-auto pr-1">
+            {conversation.map((m) => (
+              <div key={m.id} className={cn("flex", m.own && "justify-end")}>
+                <div className={cn("max-w-[85%] rounded-lg border px-3 py-2", m.own ? "border-emerald-200 bg-emerald-50" : "bg-slate-50")}>
+                  <p className="text-[11px] text-slate-500"><b>{m.from}</b> · {formatDateTime(m.at)}{m.own && (m.manual ? " · marcada a mano" : " · nuestra respuesta")}</p>
+                  <p className="mt-0.5 whitespace-pre-wrap break-words text-sm text-slate-700">{cleanText(m.text) || (m.own ? "Texto no disponible" : "(sin texto)")}</p>
+                </div>
               </div>
             ))}
           </div>
@@ -245,6 +275,20 @@ function Body({ data, refresh }: { data: RequestDetail; refresh: () => Promise<v
             >
               {busy === "notify" && <PmySpinner className="mr-1.5 h-4 w-4" />} Mandar avisos
             </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={dialog === "answer"} onOpenChange={(o) => !o && setDialog(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>¿Cómo se respondió?</DialogTitle>
+            <DialogDescription>Por teléfono, por WhatsApp o desde otro correo. Queda con tu nombre y la hora.</DialogDescription>
+          </DialogHeader>
+          <Textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} placeholder={`Ej. Se habló con ${carrier}`} aria-label="Cómo se respondió" />
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDialog(null)}>Cancelar</Button>
+            <Button disabled={!!busy || !note.trim()} onClick={async () => { if (await run("answer", () => markRequestAnswered(r.id, note), "Solicitud respondida", "No se pudo guardar")) setDialog(null); }}>Marcar respondida</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

@@ -12,21 +12,16 @@ import { RequestListItem, RequestView } from "@/lib/types/inbox-requests";
 import { cn } from "@/lib/utils";
 import { CarrierSwitch } from "@/components/shared/carrier-switch";
 import { formatDateTime } from "../labels";
-import { deadlineText, matchesRequest, REQUEST_STATE, REQUEST_TYPE, REQUEST_VIEW, requestState } from "./labels";
+import { carrierName, deadlineText, matchesRequest, REQUEST_STATE, REQUEST_TYPE, REQUEST_VIEW, requestState } from "./labels";
 import { RequestDetailSheet } from "./request-detail-sheet";
 import { Check, X } from "lucide-react";
 
-const VIEWS: RequestView[] = ["abiertas", "resueltas", "todas"];
+const VIEWS: RequestView[] = ["por_responder", "respondidas", "resueltas", "todas"];
 
 const COLUMNS: ColumnDef<RequestListItem>[] = [
   // Último correo del hilo (por él se ordena); al pasar el mouse, cuándo empezó.
   { accessorKey: "lastMessageAt", header: "Llegó", cell: ({ row }) => <span className="whitespace-nowrap text-xs text-slate-600" title={`Primer correo: ${formatDateTime(row.original.receivedAt)}`}>{formatDateTime(row.original.lastMessageAt)}</span> },
-  {
-    accessorKey: "fromName",
-    header: "Remitente",
-    cell: ({ row }) => <span className="block max-w-[120px] truncate text-xs" title={row.original.fromAddress}>{row.original.fromName || row.original.fromAddress}</span>,
-  },
-  { accessorKey: "subject", header: "Asunto", cell: ({ row }) => <span className="block max-w-[270px] truncate text-sm font-medium text-slate-800" title={row.original.subject}>{row.original.subject}</span> },
+  { accessorKey: "subject", header: "Asunto", cell: ({ row }) => <span className="block max-w-[270px] truncate text-sm font-medium text-slate-800" title={`${row.original.subject}\nDe: ${row.original.fromName || row.original.fromAddress}`}>{row.original.subject}</span> },
   {
     accessorKey: "type",
     header: "Qué piden",
@@ -63,10 +58,25 @@ const COLUMNS: ColumnDef<RequestListItem>[] = [
     accessorKey: "deadlineAt",
     header: "Responder antes de",
     cell: ({ row }) => {
-      const { deadlineAt, status } = row.original;
+      const { deadlineAt, status, inTime } = row.original;
       if (!deadlineAt) return <span className="text-xs text-slate-400">—</span>;
+      if (inTime != null) return <span className={cn("whitespace-nowrap text-xs", inTime ? "text-slate-500" : "text-red-700")} title={`Límite: ${deadlineText(deadlineAt)}`}>Se respondió {inTime ? "a tiempo" : "tarde"}</span>;
       const late = status === "abierta" && Date.parse(deadlineAt) < Date.now();
       return <span className={cn("whitespace-nowrap text-xs font-medium", late && "text-red-700")}>{deadlineText(deadlineAt)}</span>;
+    },
+  },
+  {
+    accessorKey: "answeredAt",
+    header: "Nuestra respuesta",
+    cell: ({ row }) => {
+      const r = row.original;
+      if (!r.answeredAt) return r.status === "abierta" ? <span className="whitespace-nowrap text-xs text-amber-700">Sin respuesta</span> : <span className="text-xs text-slate-400">—</span>;
+      return (
+        <div className="max-w-[130px] text-xs leading-tight" title={r.answeredByName ?? undefined}>
+          <span className={cn("inline-flex items-center gap-1 whitespace-nowrap", r.answerState === "respondida" ? "text-emerald-700" : "text-slate-500")}><Check className="h-3.5 w-3.5" />{formatDateTime(r.answeredAt)}</span>
+          <span className="block truncate text-[11px] text-slate-500">{r.answeredByName}</span>
+        </div>
+      );
     },
   },
   {
@@ -80,7 +90,7 @@ const COLUMNS: ColumnDef<RequestListItem>[] = [
   },
 ];
 
-const EMPTY: Record<RequestView, string> = { abiertas: "No hay solicitudes abiertas", resueltas: "No hay solicitudes resueltas en estas fechas", todas: "No llegaron solicitudes en estas fechas" };
+const EMPTY: Record<RequestView, string> = { por_responder: "No hay solicitudes por responder", respondidas: "No hay solicitudes respondidas pendientes de cerrar", resueltas: "No hay solicitudes resueltas en estas fechas", todas: "No llegaron solicitudes en estas fechas" };
 
 interface Props {
   carrier: InboxCarrier;
@@ -106,7 +116,7 @@ export function RequestsView({ carrier, onCarrierChange, view, onViewChange, sub
     [data, q, types, states],
   );
   const filtered = !!q.trim() || types.length > 0 || states.length > 0;
-  const count = (v: RequestView) => (!data ? 0 : v === "abiertas" ? data.counts.abiertas : v === "resueltas" ? data.counts.resueltas : null);
+  const count = (v: RequestView) => (!data ? 0 : v === "por_responder" ? data.counts.porResponder : v === "respondidas" ? data.counts.respondidas : v === "resueltas" ? data.counts.resueltas : null);
 
   return (
     <>
@@ -118,7 +128,8 @@ export function RequestsView({ carrier, onCarrierChange, view, onViewChange, sub
             {count(v) != null && <span className={cn("rounded-full px-1.5 text-[11px] tabular-nums", view === v ? "bg-white/20" : "bg-slate-100 text-slate-600")}>{count(v)}</span>}
           </Button>
         ))}
-        {view === "abiertas" && <span className="ml-1 text-xs text-slate-500">Se muestran todas las pendientes, sin importar la fecha.</span>}
+        {view === "por_responder" && <span className="ml-1 text-xs text-slate-500">Lo que {carrierName(carrier)} está esperando de nosotros, sin importar la fecha.</span>}
+        {view === "respondidas" && <span className="ml-1 text-xs text-slate-500">Ya contestamos. Se siguen vigilando sus guías.</span>}
       </div>
 
       {isLoading && !data ? (

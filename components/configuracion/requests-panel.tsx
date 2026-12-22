@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Panel, PanelContent, PanelDescription, PanelHeader, PanelTitle } from "@/components/ui/panel";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { PmyLoader } from "@/components/ui/pmy-loader";
@@ -21,11 +22,13 @@ export function RequestsPanel() {
   const { data, mutate, isError } = useRequestSettings();
   const [phrases, setPhrases] = useState<Record<string, string>>({});
   const [forwarders, setForwarders] = useState("");
+  const [days, setDays] = useState("3");
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     if (!data) return;
     setPhrases(Object.fromEntries(data.rules.map((r) => [r.type, r.phrases.join("\n")])));
     setForwarders(data.forwarders.join("\n"));
+    setDays(String(data.autoCloseDays));
   }, [data]);
 
   async function save(body: Parameters<typeof updateRequestSettings>[0], ok: string) {
@@ -41,7 +44,8 @@ export function RequestsPanel() {
   }
 
   if (!data) return isError ? <p className="py-8 text-center text-sm text-red-700">No se pudo cargar la configuración de solicitudes.</p> : <PmyLoader size="sm" className="h-32 py-0" />;
-  const saveRules = () => save({ rules: data.rules.map((r) => ({ type: r.type, phrases: lines(phrases[r.type] ?? "") })) as RequestSettings["rules"], forwarders: lines(forwarders) }, "Reglas guardadas");
+  const saveRules = () => save({ rules: data.rules.map((r) => ({ type: r.type, phrases: lines(phrases[r.type] ?? "") })) as RequestSettings["rules"] }, "Reglas guardadas");
+  const validDays = /^\d+$/.test(days.trim()) && Number(days) <= 60;
 
   return (
     <div className="space-y-4">
@@ -68,13 +72,29 @@ export function RequestsPanel() {
                 <Textarea id={`rule-${r.type}`} rows={4} value={phrases[r.type] ?? ""} onChange={(e) => setPhrases((p) => ({ ...p, [r.type]: e.target.value }))} />
               </div>
             ))}
-            <div className="space-y-1">
-              <Label htmlFor="req-forwarders">Quién puede reenviar solicitudes</Label>
-              <Textarea id="req-forwarders" rows={4} value={forwarders} onChange={(e) => setForwarders(e.target.value)} placeholder="correo@empresa.com o empresa.com" />
-              <p className="text-[11px] text-slate-500">Correos o dominios propios. Sus correos “RV:” cuentan como si vinieran de FedEx o DHL.</p>
-            </div>
           </div>
           <Button size="sm" disabled={busy} onClick={saveRules}>Guardar reglas</Button>
+        </PanelContent>
+      </Panel>
+      <Panel>
+        <PanelHeader>
+          <PanelTitle>Respuestas de nuestra gente</PanelTitle>
+          <PanelDescription>Para saber qué solicitudes ya se contestaron.</PanelDescription>
+        </PanelHeader>
+        <PanelContent className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1">
+              <Label htmlFor="req-forwarders">Correos propios</Label>
+              <Textarea id="req-forwarders" rows={3} value={forwarders} onChange={(e) => setForwarders(e.target.value)} placeholder="correo@empresa.com o empresa.com" />
+              <p className="text-[11px] text-slate-500">Correos o dominios, uno por renglón. Sus “RE:” marcan la solicitud como respondida y sus “RV:” crean solicitudes.</p>
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="req-days">Cerrar sola si no vuelven a escribir</Label>
+              <div className="flex items-center gap-2 text-sm"><Input id="req-days" type="number" min={0} max={60} className="h-9 w-20" value={days} onChange={(e) => setDays(e.target.value)} /> días después de responder</div>
+              <p className="text-[11px] text-slate-500">Solo “Aclarar entrega” y “Dar referencias”. Con 0 no se cierran solas.</p>
+            </div>
+          </div>
+          <Button size="sm" disabled={busy || !validDays} onClick={() => save({ forwarders: lines(forwarders), autoCloseDays: Number(days) }, "Respuestas guardadas")}>Guardar</Button>
         </PanelContent>
       </Panel>
     </div>

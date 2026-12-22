@@ -53,7 +53,7 @@ function BandejaCorreosPage() {
 
   // "Para subir" (archivos de consolidados) o "Solicitudes" (peticiones sobre guías concretas).
   const [mode, setMode] = useState<"subir" | "solicitudes">("subir");
-  const [reqView, setReqView] = useState<RequestView>("abiertas");
+  const [reqView, setReqView] = useState<RequestView>("por_responder");
   const [reqId, setReqId] = useState<string | null>(null);
   const [reqQ, setReqQ] = useState("");
   const [reqTypes, setReqTypes] = useState<string[]>([]);
@@ -105,7 +105,7 @@ function BandejaCorreosPage() {
     page: pagination.pageIndex + 1,
     pageSize: pagination.pageSize,
   });
-  const openRequests = useRequests({ view: "abiertas", carrier, subsidiaryId: subsidiaryId || undefined, from, to }).data?.counts.abiertas ?? 0;
+  const openRequests = useRequests({ view: "por_responder", carrier, subsidiaryId: subsidiaryId || undefined, from, to }).data?.counts.porResponder ?? 0;
   const columns = useMemo(() => getInboxColumns(), []);
 
   const resetPage = () => setPagination((p) => ({ ...p, pageIndex: 0 }));
@@ -144,7 +144,7 @@ function BandejaCorreosPage() {
                     className={cn("inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded px-3 text-sm font-medium transition-colors", mode === m ? "bg-primary text-primary-foreground" : "text-slate-600 hover:bg-slate-100")}
                   >
                     {label}
-                    {m === "solicitudes" && openRequests > 0 && <span title="Abiertas" className={cn("rounded-full px-1.5 text-[11px] tabular-nums", mode === m ? "bg-white/25" : "bg-red-100 text-red-700")}>{openRequests}</span>}
+                    {m === "solicitudes" && openRequests > 0 && <span title="Por responder" className={cn("rounded-full px-1.5 text-[11px] tabular-nums", mode === m ? "bg-white/25" : "bg-red-100 text-red-700")}>{openRequests}</span>}
                   </button>
                 ))}
               </div>
@@ -167,7 +167,7 @@ function BandejaCorreosPage() {
                   }}
                 />
               </div>
-              {(mode === "subir" || reqView !== "abiertas") && (
+              {(mode === "subir" || reqView === "resueltas" || reqView === "todas") && (
                 <>
               <Input type="date" value={from} max={to} onChange={(e) => { setFrom(e.target.value); resetPage(); }} className="h-9 w-36" aria-label="Desde" />
               <Input type="date" value={to} min={from} onChange={(e) => { setTo(e.target.value); resetPage(); }} className="h-9 w-36" aria-label="Hasta" />
