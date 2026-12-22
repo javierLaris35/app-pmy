@@ -102,7 +102,7 @@ function columns(carrier: InboxCarrier, type: RequestType): ColumnDef<RequestGui
       accessorFn: (g) => g.dispatch?.routeName ?? "",
       cell: ({ row }) => {
         const d = row.original.dispatch;
-        if (!d) return <span className="text-xs text-slate-400">Sin ruta</span>;
+        if (!d) return row.original.situation === "revisar" && row.original.recordsCount > 1 ? <span className="text-xs text-amber-700">Falta elegir</span> : <span className="text-xs text-slate-400">Sin ruta</span>;
         return (
           <div className="text-xs">
             <div className="whitespace-nowrap font-medium">{d.routeName ?? "Ruta"}{d.vehicle && <span className="font-normal text-slate-500"> · {d.vehicle}</span>}</div>
@@ -164,7 +164,7 @@ export function RequestGuidesTable({ carrier, type, guides, canEdit, onChoose }:
             <p className="text-[11px] text-slate-500">Esta guía está {g.recordsCount} veces en el sistema. Solo cuenta su viaje más reciente; los demás registros no se modifican.</p>
             {g.records.map((r) => (
               <div key={r.id} className={cn("flex flex-wrap items-center gap-2 rounded border bg-white px-2 py-1 text-xs", r.current && "border-emerald-300")}>
-                <span className="w-24 tabular-nums text-slate-500">{formatDateTime(r.createdAt)}</span>
+                <span className="w-28 whitespace-nowrap tabular-nums text-slate-500">{formatDateTime(r.createdAt)}</span>
                 <StatusPill status={r.status} />
                 {r.kind === "charge" && <span className="rounded bg-violet-100 px-1 text-[10px] text-violet-800">F2</span>}
                 <span>{r.subsidiaryName ?? "Sin sucursal"}</span>

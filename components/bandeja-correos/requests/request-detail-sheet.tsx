@@ -28,6 +28,9 @@ import { AlarmClock, CheckCircle2, FileSpreadsheet, MessageCircle, Radar, Refres
 
 const SOURCE = { guias: "por sus guías en el sistema", correo: "por el correo", manual: "confirmada por una persona" };
 
+/** Sin marcas de imágenes incrustadas ni renglones vacíos de más. */
+const cleanText = (s: string | null) => (s ?? "").replace(/\[cid:[^\]]*\]/g, "").replace(/[ \t]+$/gm, "").replace(/\n{3,}/g, "\n\n").trim();
+
 interface Props {
   id: string | null;
   onOpenChange: (open: boolean) => void;
@@ -212,7 +215,7 @@ function Body({ data, refresh }: { data: RequestDetail; refresh: () => Promise<v
             {messages.map((m) => (
               <div key={m.id} className="border-b pb-2 last:border-0">
                 <p className="text-xs text-slate-500">{m.fromName || m.fromAddress} · {formatDateTime(m.receivedAt)}</p>
-                <p className="mt-1 whitespace-pre-wrap break-words text-sm text-slate-700">{m.textTop?.trim() || "(sin texto)"}</p>
+                <p className="mt-1 whitespace-pre-wrap break-words text-sm text-slate-700">{cleanText(m.textTop) || "(sin texto)"}</p>
               </div>
             ))}
           </div>
@@ -224,7 +227,7 @@ function Body({ data, refresh }: { data: RequestDetail; refresh: () => Promise<v
           <DialogHeader>
             <DialogTitle>¿Mandar los avisos por WhatsApp?</DialogTitle>
             <DialogDescription>
-              {drivers.size ? `Se avisará a ${[...drivers].join(", ")} (${onRoute.length} ${onRoute.length === 1 ? "guía" : "guías"} en ruta)` : "Ningún chofer trae estas guías ahora"} y a los encargados de {r.subsidiaryName} con el Excel.
+              {drivers.size ? `Se avisará a ${[...drivers].join(", ")} (${onRoute.length} ${onRoute.length === 1 ? "guía" : "guías"} en ruta) y a los encargados` : "Ningún chofer trae estas guías ahora. Se avisará solo a los encargados"} de {r.subsidiaryName}, con el Excel.
               Antes de mandarlos se validan otra vez las guías.
             </DialogDescription>
           </DialogHeader>

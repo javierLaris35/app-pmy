@@ -19,13 +19,14 @@ import { Check, X } from "lucide-react";
 const VIEWS: RequestView[] = ["abiertas", "resueltas", "todas"];
 
 const COLUMNS: ColumnDef<RequestListItem>[] = [
-  { accessorKey: "receivedAt", header: "Llegó", cell: ({ row }) => <span className="whitespace-nowrap text-xs text-slate-600">{formatDateTime(row.original.receivedAt)}</span> },
+  // Último correo del hilo (por él se ordena); al pasar el mouse, cuándo empezó.
+  { accessorKey: "lastMessageAt", header: "Llegó", cell: ({ row }) => <span className="whitespace-nowrap text-xs text-slate-600" title={`Primer correo: ${formatDateTime(row.original.receivedAt)}`}>{formatDateTime(row.original.lastMessageAt)}</span> },
   {
     accessorKey: "fromName",
     header: "Remitente",
-    cell: ({ row }) => <span className="block max-w-[150px] truncate text-xs" title={row.original.fromAddress}>{row.original.fromName || row.original.fromAddress}</span>,
+    cell: ({ row }) => <span className="block max-w-[120px] truncate text-xs" title={row.original.fromAddress}>{row.original.fromName || row.original.fromAddress}</span>,
   },
-  { accessorKey: "subject", header: "Asunto", cell: ({ row }) => <span className="block max-w-[320px] truncate text-sm font-medium text-slate-800" title={row.original.subject}>{row.original.subject}</span> },
+  { accessorKey: "subject", header: "Asunto", cell: ({ row }) => <span className="block max-w-[270px] truncate text-sm font-medium text-slate-800" title={row.original.subject}>{row.original.subject}</span> },
   {
     accessorKey: "type",
     header: "Qué piden",
@@ -132,6 +133,7 @@ export function RequestsView({ carrier, onCarrierChange, view, onViewChange, sub
         <DataTable
           columns={COLUMNS}
           data={items}
+          dense
           hideToolbar
           hideSelectionCount
           autoResetPageIndex={false}
