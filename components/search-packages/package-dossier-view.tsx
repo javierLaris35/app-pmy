@@ -4,6 +4,7 @@ import { PmyLoader, PmySpinner } from "@/components/ui/pmy-loader"
 import { useEffect, useMemo, useRef, useState } from "react"
 import {
   AlertCircle,
+  ArrowLeftRight,
   Building2,
   Check,
   Copy,
@@ -11,6 +12,7 @@ import {
   ClipboardList,
   Diamond,
   FilePlus2,
+  Flag,
   Globe,
   Layers,
   Package,
@@ -72,6 +74,8 @@ const INTERNAL_ICON: Record<DossierInternalKind, typeof Package> = {
   ingreso: Receipt,
   inventario: ClipboardList,
   devolucion: Undo2,
+  traspaso: ArrowLeftRight,
+  cierre: Flag,
 }
 
 /** Los 6 movimientos internos; los que no han pasado se muestran en gris. */
@@ -84,8 +88,8 @@ const INTERNAL_STEPS: { kind: DossierInternalKind; label: string }[] = [
   { kind: "devolucion", label: "Devolución" },
 ]
 
-export function PackageDossierView() {
-  const [search, setSearch] = useState("")
+export function PackageDossierView({ initialQuery = "" }: { initialQuery?: string }) {
+  const [search, setSearch] = useState(initialQuery)
   const [dossier, setDossier] = useState<PackageDossier | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)

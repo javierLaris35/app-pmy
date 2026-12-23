@@ -10,6 +10,7 @@ interface DataTableFacetedFilterProps<TData, TValue> {
     label: string
     value: string
     icon?: React.ComponentType<{ className?: string }>
+    count?: number
   }[]
 }
 
@@ -23,7 +24,7 @@ export function DataTableFacetedFilter<TData, TValue>({
 
   const chipOptions: FilterChipOption[] = options.map((option) => ({
     ...option,
-    count: facets?.get(option.value),
+    count: option.count ?? facets?.get(option.value),
   }))
 
   return (

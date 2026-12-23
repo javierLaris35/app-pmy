@@ -17,7 +17,7 @@ interface DataTableToolbarProps<TData> {
   filters?: {
     columnId: string
     title: string
-    options?: { label: string; value: string }[]
+    options?: { label: string; value: string; count?: number }[]
   }[]
   /** Texto del buscador (default "Buscar..."). */
   searchPlaceholder?: string

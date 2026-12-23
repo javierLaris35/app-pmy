@@ -9,9 +9,15 @@ export type DossierInternalKind =
   | "ingreso"
   | "inventario"
   | "devolucion"
+  | "traspaso"
+  | "cierre"
 
 export interface DossierInternalEvent {
   kind: DossierInternalKind
+  /** Quién hizo el movimiento; name null = no quedó registrado. Los ingresos no llevan. */
+  by?: { label: string; name: string | null }
+  /** Datos del movimiento sin el responsable (sucursal, unidad, folio…). */
+  info?: string | null
   date: string | null
   /** Si viene, el evento es de día (ingreso): mostrar solo este día. */
   day?: string | null

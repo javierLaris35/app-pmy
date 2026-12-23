@@ -56,6 +56,7 @@ export function CommandPalette() {
   // Abierto/cerrado controlado desde el header (antes era un botón flotante).
   const open = useUiStore((s) => s.searchOpen)
   const setOpen = useUiStore((s) => s.setSearchOpen)
+  const searchQuery = useUiStore((s) => s.searchQuery)
   // Estados para Rastreo Directo FedEx
   const [bulkInput, setBulkInput] = useState("")
   const [fedexResults, setFedexResults] = useState<any[]>([])
@@ -192,7 +193,7 @@ export function CommandPalette() {
               
               {/* --- PESTAÑA LOCAL --- */}
               <TabsContent value="local" className="h-full flex flex-col m-0 data-[state=inactive]:hidden">
-                <PackageDossierView />
+                <PackageDossierView initialQuery={searchQuery} />
               </TabsContent>
 
               {/* --- PESTAÑA FEDEX --- */}
