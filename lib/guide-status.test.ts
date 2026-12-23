@@ -84,12 +84,11 @@ describe("historial", () => {
       { kind: "registro", date: "2026-12-20T10:00:00Z", title: "Registro en el sistema", by: { label: "Dio de alta", name: null }, info: null, detail: null, tag: null, tone: "neutral" },
       { kind: "salida_ruta", date: "2026-12-21T15:00:00Z", title: "Salida a ruta", by: { label: "Chofer", name: "Ana" }, info: "Folio 1", detail: null, tag: null, tone: "info" },
       { kind: "salida_ruta", date: "2026-12-22T15:00:00Z", title: "Salida a ruta", by: { label: "Chofer", name: "Beto" }, info: "Folio 2", detail: null, tag: null, tone: "info" },
-      { kind: "ingreso", date: "2026-12-23T06:59:59Z", title: "Ingreso", detail: "$50", tag: null, tone: "success" },
     ],
     carrierEvents: [{ date: "2026-12-22T20:00:00Z", status: "no_entregado", code: "NH", description: "Nadie en casa" }],
   } as unknown as DossierRecord
 
-  it("mezcla lo interno y lo de la paquetería, sin ingresos, del más reciente al más viejo", () => {
+  it("mezcla lo interno y lo de la paquetería, del más reciente al más viejo", () => {
     const h = buildHistory(record)
     expect(h.map((e) => e.title)).toEqual(["Nadie en casa", "Salida a ruta", "Salida a ruta", "Registro en el sistema"])
     expect(h[0]).toMatchObject({ by: null, info: "DHL · código NH" })

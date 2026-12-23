@@ -18,7 +18,6 @@ import {
   Package,
   PackageSearch,
   Phone,
-  Receipt,
   Route,
   Search,
   Truck,
@@ -71,19 +70,17 @@ const INTERNAL_ICON: Record<DossierInternalKind, typeof Package> = {
   registro: FilePlus2,
   desembarque: Warehouse,
   salida_ruta: Route,
-  ingreso: Receipt,
   inventario: ClipboardList,
   devolucion: Undo2,
   traspaso: ArrowLeftRight,
   cierre: Flag,
 }
 
-/** Los 6 movimientos internos; los que no han pasado se muestran en gris. */
+/** Los 5 movimientos internos; los que no han pasado se muestran en gris. */
 const INTERNAL_STEPS: { kind: DossierInternalKind; label: string }[] = [
   { kind: "registro", label: "Registro en el sistema" },
   { kind: "desembarque", label: "Desembarque" },
   { kind: "salida_ruta", label: "Salida a ruta" },
-  { kind: "ingreso", label: "Ingreso" },
   { kind: "inventario", label: "Inventario" },
   { kind: "devolucion", label: "Devolución" },
 ]
@@ -240,8 +237,6 @@ function EmptyState({ icon: Icon, text }: { icon: typeof Search; text: string })
 function RecordDossier({ record }: { record: DossierRecord }) {
   const commit = commitTrafficLight(record)
   const isDhl = record.carrier?.toLowerCase() === "dhl"
-  const activeIncomes = record.incomes.filter((i) => i.active)
-  const incomeTotal = activeIncomes.reduce((acc, i) => acc + i.cost, 0)
 
   return (
     <div className="space-y-3">
@@ -338,26 +333,7 @@ function RecordDossier({ record }: { record: DossierRecord }) {
           )}
         </InfoCard>
 
-        <InfoCard icon={Receipt} label="Ingreso">
-          {record.incomes.length ? (
-            <>
-              <Value>{formatMoney(incomeTotal)}</Value>
-              <Sub>
-                {activeIncomes.length
-                  ? activeIncomes.map((i) => formatDay(i.day)).join(", ")
-                  : "Todos los ingresos están anulados"}
-                {record.incomes.some((i) => i.isGrouped) && " · agrupado por carga"}
-              </Sub>
-            </>
-          ) : (
-            <>
-              <Value muted>Sin ingreso aún</Value>
-              <Sub>Se genera al cerrar la ruta</Sub>
-            </>
-          )}
-        </InfoCard>
-
-        <InfoCard icon={User} label="Destinatario" action={<RecipientPhone phone={record.recipient.phone} />}>
+        <InfoCard icon={User} label="Destinatario" className="sm:col-span-2" action={<RecipientPhone phone={record.recipient.phone} />}>
           <Value>{record.recipient.name ?? "Sin nombre"}</Value>
           <Sub>
             {[record.recipient.zip && `CP ${record.recipient.zip}`, record.recipient.city]
@@ -387,7 +363,7 @@ function RecordDossier({ record }: { record: DossierRecord }) {
                     {e.tag && <Badge className={cn("mt-1 text-[11px]", TONE_BADGE[e.tone])}>{e.tag}</Badge>}
                   </div>
                   <span className="text-xs text-slate-500 whitespace-nowrap">
-                    {e.day ? formatDay(e.day) : formatInstant(e.date) ?? "Sin fecha"}
+                    {formatInstant(e.date) ?? "Sin fecha"}
                   </span>
                 </div>
               )
@@ -500,16 +476,18 @@ function InfoCard({
   icon: Icon,
   label,
   action,
+  className,
   children,
 }: {
   icon: typeof Truck
   label: string
   /** Algo a la vista en la esquina superior derecha (p. ej. el teléfono del destinatario). */
   action?: React.ReactNode
+  className?: string
   children: React.ReactNode
 }) {
   return (
-    <div className="bg-white rounded-xl border border-slate-200 px-3 py-2.5 min-w-0">
+    <div className={cn("bg-white rounded-xl border border-slate-200 px-3 py-2.5 min-w-0", className)}>
       <div className="flex items-start justify-between gap-2 mb-0.5">
         <p className="text-xs text-slate-500 flex items-center gap-1.5">
           <Icon className="h-3.5 w-3.5" /> {label}

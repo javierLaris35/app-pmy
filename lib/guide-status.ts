@@ -166,7 +166,7 @@ export function summarizeByBranch(rows: GuideStatusRow[]): BranchSummary[] {
 // ── Historial del panel ──────────────────────────────────────────────────────
 
 export interface HistoryEntry {
-  kind: Exclude<DossierInternalKind, "ingreso"> | "paqueteria"
+  kind: DossierInternalKind | "paqueteria"
   date: string | null
   title: string
   by: { label: string; name: string } | null
@@ -176,18 +176,14 @@ export interface HistoryEntry {
 
 /** Movimientos internos (con responsable) y eventos de FedEx/DHL, del más reciente al más viejo. */
 export function buildHistory(record: DossierRecord): HistoryEntry[] {
-  const internal = record.internalEvents.flatMap((e): HistoryEntry[] =>
-    e.kind === "ingreso"
-      ? []
-      : [{
-          kind: e.kind,
-          date: e.date,
-          title: e.title,
-          by: e.by ? { label: e.by.label, name: e.by.name ?? "Sin registro" } : null,
-          info: e.info ?? null,
-          tag: e.tag,
-        }],
-  )
+  const internal = record.internalEvents.map((e): HistoryEntry => ({
+    kind: e.kind,
+    date: e.date,
+    title: e.title,
+    by: e.by ? { label: e.by.label, name: e.by.name ?? "Sin registro" } : null,
+    info: e.info ?? null,
+    tag: e.tag,
+  }))
   const carrier = record.carrierEvents.map((e): HistoryEntry => ({
     kind: "paqueteria",
     date: e.date,
