@@ -31,7 +31,8 @@ interface DataTableProps<TData, TValue> {
   filters?: {
     columnId: string
     title: string
-    options?: { label: string; value: string }[] 
+    /** `count` (opt-in): cuántas filas tiene la opción, cuando la pantalla filtra por su cuenta. */
+    options?: { label: string; value: string; count?: number }[] 
   }[],
   onTableReady?: (table: TanstackTable<TData>) => void
   // NUEVA PROPIEDAD OPCIONAL PARA RENDERIZAR SUB-FILAS
@@ -52,6 +53,8 @@ interface DataTableProps<TData, TValue> {
   rowClassName?: (row: TData) => string | undefined
   /** Estado inicial de filtros de columna (p.ej. para ocultar categorías por defecto). */
   initialColumnFilters?: ColumnFiltersState
+  /** Columnas ocultas al abrir (opt-in), p. ej. { zip: false }; se activan desde "Ver". */
+  initialColumnVisibility?: VisibilityState
   /** Oculta la barra superior (búsqueda global + filtros + opciones de vista). */
   hideToolbar?: boolean
   /** Oculta el texto "N de M fila(s) seleccionada(s)." en la paginación. */
@@ -97,6 +100,9 @@ interface DataTableProps<TData, TValue> {
   groupHeader?: (row: TData, prev: TData | undefined) => React.ReactNode
 }
 
+/** Clase opcional por columna (`meta: { className }`), p. ej. para fijar "Acciones" a la derecha. */
+const columnClass = (meta: unknown) => (meta as { className?: string } | undefined)?.className
+
 export function DataTable<TData, TValue>({
   columns,
   data,
@@ -111,6 +117,7 @@ export function DataTable<TData, TValue>({
   autoResetPageIndex = true,
   rowClassName,
   initialColumnFilters,
+  initialColumnVisibility,
   hideToolbar = false,
   hideSelectionCount = false,
   onRowClick,
@@ -131,7 +138,7 @@ export function DataTable<TData, TValue>({
   groupHeader,
 }: DataTableProps<TData, TValue>) {
   const [rowSelection, setRowSelection] = React.useState({})
-  const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({})
+  const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>(initialColumnVisibility ?? {})
   const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>(initialColumnFilters ?? [])
   const [sorting, setSorting] = React.useState<SortingState>(initialSorting ?? [])
   const [globalFilter, setGlobalFilter] = React.useState<string>("")
@@ -240,7 +247,7 @@ export function DataTable<TData, TValue>({
                   const useNativeSort =
                     header.column.getCanSort() && typeof headerDef !== "function"
                   return (
-                    <TableHead key={header.id} className={dense ? "h-8 whitespace-nowrap px-2 text-xs" : undefined}>
+                    <TableHead key={header.id} className={cn(dense && "h-8 whitespace-nowrap px-2 text-xs", columnClass(header.column.columnDef.meta))}>
                       {header.isPlaceholder ? null : useNativeSort ? (
                         // Encabezado ordenable: clic alterna asc/desc/sin orden.
                         <button
@@ -297,7 +304,7 @@ export function DataTable<TData, TValue>({
                     }
                   >
                     {row.getVisibleCells().map((cell) => (
-                      <TableCell key={cell.id} className={dense ? "whitespace-nowrap px-2 py-1.5" : undefined}>
+                      <TableCell key={cell.id} className={cn(dense && "whitespace-nowrap px-2 py-1.5", columnClass(cell.column.columnDef.meta))}>
                         {flexRender(cell.column.columnDef.cell, cell.getContext())}
                       </TableCell>
                     ))}

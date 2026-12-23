@@ -36,11 +36,11 @@ export function DataTableViewOptions<TData>({ table }: DataTableViewOptionsProps
             return (
               <DropdownMenuCheckboxItem
                 key={column.id}
-                className="capitalize"
+                className={typeof column.columnDef.header === "string" ? undefined : "capitalize"}
                 checked={column.getIsVisible()}
                 onCheckedChange={(value) => column.toggleVisibility(!!value)}
               >
-                {column.id}
+                {typeof column.columnDef.header === "string" ? column.columnDef.header : column.id}
               </DropdownMenuCheckboxItem>
             )
           })}

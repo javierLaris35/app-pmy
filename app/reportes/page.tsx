@@ -11,6 +11,7 @@ import { ReportRunner } from "@/components/reportes/report-runner";
 import { RoutesReport } from "@/components/reportes/routes-report";
 import { InventoryLDReport } from "@/components/reportes/inventory-ld-report";
 import { Sin44Report } from "@/components/reportes/sin44-report";
+import { GuideStatusReport } from "@/components/reportes/guide-status/guide-status-report";
 import { useAuthStore } from "@/store/auth.store";
 import { hasPermission } from "@/lib/access/permissions";
 
@@ -30,8 +31,8 @@ function ReportesPage() {
   return (
     <AppLayout>
       <div className="space-y-3">
-        {/* "Sin código 44" publica su propio header con sus acciones (sucursal/zona, Generar…). */}
-        {selected?.id !== "sin44" && (
+        {/* Estos reportes publican su propio header con sus acciones (Generar, Exportar…). */}
+        {!["sin44", "estatusguias"].includes(selected?.id ?? "") && (
           <OperationHeader
             icon={FileSpreadsheet}
             title="Reportes"
@@ -66,6 +67,8 @@ function ReportesPage() {
           <InventoryLDReport onBack={() => setSelectedId(null)} />
         ) : selected.id === "sin44" ? (
           <Sin44Report onBack={() => setSelectedId(null)} />
+        ) : selected.id === "estatusguias" ? (
+          <GuideStatusReport onBack={() => setSelectedId(null)} />
         ) : (
           <ReportRunner def={selected} onBack={() => setSelectedId(null)} />
         )}

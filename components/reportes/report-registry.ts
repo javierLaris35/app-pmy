@@ -1,4 +1,4 @@
-import { PackageX, PackageCheck, Boxes, EyeOff, ClipboardList, Truck, Route, Warehouse, MapPinned, type LucideIcon } from "lucide-react";
+import { PackageX, PackageCheck, Boxes, EyeOff, ClipboardList, Truck, Route, Warehouse, MapPinned, ListChecks, type LucideIcon } from "lucide-react";
 import { fmtDate, fmtDateTime } from "@/lib/audit-format";
 import { daysWithPackage, daysWithPackageLabel } from "@/lib/days-with-package";
 import {
@@ -146,6 +146,18 @@ const prettyStatus = (s?: string) =>
 const ts = () => new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
 
 export const REPORTS: ReportDef[] = [
+  {
+    id: "estatusguias",
+    title: "Estatus de guías",
+    description: "Pega una lista de guías FedEx o DHL y obtén su último estatus, su sucursal, quién las movió y cuáles hay que revisar.",
+    icon: ListChecks,
+    accent: "bg-emerald-100 text-emerald-700",
+    columns: [],
+    // La UI real la renderiza <GuideStatusReport/> (caso especial en la página, igual que "sin44").
+    run: async () => ({ rows: [] }),
+    exportExcel: async () => new Blob(),
+    fileName: () => `estatus_guias_${ts()}.xlsx`,
+  },
   {
     id: "pendientes",
     title: "Pendientes",
