@@ -1,21 +1,28 @@
-import { getReturningDetail } from "@/lib/services/returning"
+import { getReturningDetail, type ReturningBatchDetail } from "@/lib/services/returning"
 
-/** Fecha local dd-mm-aaaa para nombrar los archivos, igual que en la creación. */
-export function returningFileDate(): string {
-  return new Date()
-    .toLocaleDateString("es-ES", { day: "2-digit", month: "2-digit", year: "numeric" })
-    .replace(/\//g, "-")
+/** Día de la salida (dd/mm/aaaa) en Hermosillo; es la fecha que llevan sus documentos. */
+function documentDateOf(date?: string | null): string {
+  return (date ? new Date(date) : new Date()).toLocaleDateString("es-ES", {
+    timeZone: "America/Hermosillo",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  })
+}
+
+/** Queda algo que imprimir: recolecciones o devoluciones que no se hayan deshecho. */
+export function hasPrintableItems(detail: ReturningBatchDetail): boolean {
+  return (detail.collections ?? []).length > 0 || (detail.devolutions ?? []).some((d) => !d.undoneAt)
 }
 
 /**
- * Reconstruye, a partir del detalle persistido de una SALIDA, las formas que consumen el
- * generador de PDF (`EnhancedFedExPDF`) y de Excel (`generateFedExExcel`), más el nombre base
- * del archivo. Fuente única para el reenvío de correo y para la descarga de PDF/Excel del
- * historial, de modo que ambos flujos produzcan documentos idénticos.
+ * Convierte el detalle guardado de una SALIDA en lo que consumen el PDF (`EnhancedFedExPDF`) y el
+ * Excel (`generateFedExExcel`), más la fecha y el nombre base del archivo. Las devoluciones
+ * deshechas no se imprimen.
  */
-export async function buildReturningForms(salidaId: string) {
-  const detail = await getReturningDetail(salidaId)
+export function returningFormsFromDetail(detail: ReturningBatchDetail) {
   const subsidiaryName = detail.subsidiary?.name ?? ""
+  const documentDate = documentDateOf(detail.date)
 
   const collections = (detail.collections ?? []).map((c) => ({
     trackingNumber: c.trackingNumber,
@@ -25,7 +32,7 @@ export async function buildReturningForms(salidaId: string) {
     isPickUp: c.isPickUp,
   }))
 
-  const devolutions = (detail.devolutions ?? []).map((d) => ({
+  const devolutions = (detail.devolutions ?? []).filter((d) => !d.undoneAt).map((d) => ({
     id: "",
     trackingNumber: d.trackingNumber,
     subsidiaryName,
@@ -37,7 +44,16 @@ export async function buildReturningForms(salidaId: string) {
   }))
 
   const driver = (detail.drivers?.[0]?.name ?? "CHOFER").toUpperCase()
-  const baseName = `${driver}--${subsidiaryName}--Devoluciones--${returningFileDate()}`
+  const baseName = `${driver}--${subsidiaryName}--Devoluciones--${documentDate.replace(/\//g, "-")}`
 
-  return { detail, subsidiaryName, collections, devolutions, baseName }
+  return { detail, subsidiaryName, documentDate, collections, devolutions, baseName }
+}
+
+/** Fuente única para el reenvío de correo y la descarga, de modo que ambos documentos coincidan. */
+export async function buildReturningForms(salidaId: string) {
+  const detail = await getReturningDetail(salidaId)
+  if (!hasPrintableItems(detail)) {
+    throw new Error("La salida no tiene devoluciones vigentes ni recolecciones para imprimir.")
+  }
+  return returningFormsFromDetail(detail)
 }

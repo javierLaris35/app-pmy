@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Maqueta · Generar documentos de una salida — PMY App</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+<script>
+tailwind.config = { theme: { extend: { fontFamily: { sans: ["Inter","ui-sans-serif","system-ui"] }, colors: {
+  border:"hsl(0 0% 89.8%)", background:"#fff", foreground:"hsl(20 14.3% 4.1%)",
+  primary:{DEFAULT:"hsl(0 72% 51%)",foreground:"hsl(60 9.1% 97.8%)"}, muted:{DEFAULT:"hsl(0 0% 96.1%)",foreground:"hsl(0 0% 45.1%)"},
+  sidebar:{DEFAULT:"hsl(30 70% 96%)",foreground:"hsl(26 53% 27%)",primary:"hsl(0 68% 51%)",accent:"hsl(45 100% 56%)",border:"hsl(26 33% 85%)"} } } } };
+</script>
+<style>*,::before,::after{border-color:hsl(0 0% 89.8%)} button:focus-visible{outline:2px solid hsl(0 72% 51%);outline-offset:2px}</style></head>
+<body class="bg-background font-sans text-foreground antialiased">
+<div class="fixed bottom-3 left-1/2 z-[80] flex -translate-x-1/2 items-center gap-1 rounded-full border bg-white p-1 text-xs shadow-lg">
+  <span class="px-2 font-semibold text-muted-foreground">MAQUETA</span>
+  <button class="st whitespace-nowrap rounded-full px-3 py-1.5" data-s="det">1 · Detalle</button>
+  <button class="st whitespace-nowrap rounded-full px-3 py-1.5" data-s="hoy">2 · PDF como sale hoy</button>
+  <button class="st whitespace-nowrap rounded-full px-3 py-1.5" data-s="pro">3 · PDF propuesto</button>
+</div>
+<div class="flex min-h-screen">
+  <aside class="sticky top-0 hidden h-screen w-56 shrink-0 border-r border-sidebar-border bg-sidebar text-sidebar-foreground lg:block">
+    <div class="flex h-16 items-center gap-2.5 px-3 pt-2"><div class="grid size-10 place-items-center rounded-lg bg-sidebar-primary text-white"><i data-lucide="package" class="h-5 w-5"></i></div><span class="text-sm font-semibold">PMY App</span></div>
+    <nav class="mt-3 space-y-1 px-2 text-sm">
+      <div class="px-3 py-2">Operaciones</div>
+      <div class="ml-3 rounded-md bg-sidebar-primary px-3 py-2 font-medium text-white">Devoluciones</div>
+    </nav>
+  </aside>
+  <main class="min-w-0 flex-1 pb-20">
+    <header class="sticky top-0 z-30 border-b bg-background shadow-sm"><div class="flex flex-wrap items-center gap-3 px-6 py-3">
+      <span class="grid h-10 w-10 place-items-center rounded-xl bg-primary text-white"><i data-lucide="arrow-right-left" class="h-5 w-5"></i></span>
+      <div class="min-w-0 flex-1"><h1 class="text-lg font-semibold">Salida 482915637204</h1><p class="text-sm text-muted-foreground">Devoluciones y recolecciones del 23/12/2026 • <span class="font-medium text-foreground">Navojoa</span></p></div>
+      <button class="inline-flex h-9 items-center gap-1 rounded-md border px-3 text-sm font-medium hover:bg-muted"><i data-lucide="arrow-left" class="h-4 w-4"></i>Volver</button>
+      <div class="relative">
+        <button id="gen" aria-haspopup="menu" aria-expanded="false" class="inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3 text-sm font-medium text-white disabled:opacity-60"><i data-lucide="file-down" class="h-4 w-4"></i><span id="genT">Generar documentos</span><i data-lucide="chevron-down" class="h-4 w-4"></i></button>
+        <div id="menu" role="menu" class="absolute right-0 top-10 z-40 hidden w-56 rounded-md border bg-white p-1 text-sm shadow-lg">
+          <button role="menuitem" data-k="PDF" class="flex w-full items-center gap-2 rounded px-2 py-2 hover:bg-muted"><i data-lucide="file-text" class="h-4 w-4"></i>PDF</button>
+          <button role="menuitem" data-k="Excel" class="flex w-full items-center gap-2 rounded px-2 py-2 hover:bg-muted"><i data-lucide="file-spreadsheet" class="h-4 w-4"></i>Excel</button>
+          <div class="my-1 border-t"></div>
+          <button role="menuitem" data-k="PDF y Excel" class="flex w-full items-center gap-2 rounded px-2 py-2 hover:bg-muted"><i data-lucide="files" class="h-4 w-4"></i>PDF y Excel</button>
+        </div>
+      </div>
+    </div></header>
+    <section id="det" class="space-y-4 p-6">
+      <div class="flex flex-wrap gap-x-5 gap-y-1 rounded-lg border px-4 py-2.5 text-sm">
+        <span><span class="text-muted-foreground">Fecha:</span> <b class="font-medium">23/12/2026</b></span><span><span class="text-muted-foreground">Sucursal:</span> <b class="font-medium">Navojoa</b></span>
+        <span><span class="text-muted-foreground">Chofer(es):</span> <b class="font-medium">Ramón Félix</b></span><span><span class="text-muted-foreground">Unidad:</span> <b class="font-medium">U-101</b></span>
+      </div>
+      <div class="inline-flex rounded-md bg-muted p-1 text-sm"><span class="rounded bg-white px-3 py-1 font-medium shadow-sm">Devoluciones (6)</span><span class="px-3 py-1 text-muted-foreground">Recolecciones (4)</span></div>
+      <div class="overflow-x-auto rounded-lg border"><table class="w-full text-[13px]"><thead class="bg-muted/40 text-left text-muted-foreground"><tr><th class="px-3 py-2 font-medium">Guía</th><th class="px-3 font-medium">Destinatario</th><th class="px-3 font-medium">Motivo</th><th class="px-3 text-right font-medium"><span class="sr-only">Acciones</span></th></tr></thead><tbody id="rows" class="divide-y"></tbody></table></div>
+    </section>
+    <section id="doc" class="hidden p-6"><p id="note" class="mx-auto mb-3 max-w-[720px] text-sm text-muted-foreground"></p><div id="page" class="mx-auto max-w-[720px] border bg-white p-6 text-xs shadow" style="font-family:Helvetica,Arial,sans-serif"></div></section>
+  </main>
+</div>
+<div id="toast" role="status" class="fixed right-6 top-20 z-[90] hidden max-w-sm rounded-lg border bg-white p-4 text-sm shadow-xl"></div>
+<script>
+const R={"03":"Dirección incorrecta","07":"Rechazo del cliente","08":"Cliente no disponible o negocio cerrado","17":"Cambio de fecha solicitado"};
+const D=[["771203948512","Ana Torres","08"],["771203951147","Luis Medina","07"],["771203956630","Carla Ríos","17"],["771203960284","Jorge Salas","03",1],["771203967719","Marta Vega","08"],["771203972305","Pedro Luna",""]];
+const C=["794410283316","794410283327","794410283338","794410283349"];
+const $=i=>document.getElementById(i);
+$("rows").innerHTML=D.map(([g,n,m,u])=>`<tr class="${u?"bg-muted/40 text-muted-foreground":""}"><td class="px-3 py-2 font-mono font-semibold ${u?"line-through":""}">${g}</td><td class="px-3">${n}</td><td class="px-3">${m?`<span class="rounded bg-slate-100 px-1.5 font-mono text-[11px] font-bold">${m}</span> ${R[m]}`:"—"}</td><td class="px-3 text-right">${u?'<span class="rounded-full bg-slate-200 px-2 py-0.5 text-[11px] font-semibold text-slate-700">Deshecha</span>':'<span class="text-[12px] font-medium">Deshacer</span>'}</td></tr>`).join("");
+function doc(p){
+  const d=p?D.filter(x=>!x[3]):D, code=m=>m===""?(p?"":"DEX12"):m==="17"?(p?"DEX17":"17"):"DEX"+m, hl=(t,on)=>on?`<mark class="bg-amber-200 px-0.5">${t}</mark>`:t;
+  $("note").innerHTML=p?"Fecha de la salida, sin la guía deshecha y con los motivos correctos.":"Generado hoy, 28/12/2026. En amarillo, lo que no corresponde a la salida.";
+  const box=(t,v)=>`<div class="flex-1 rounded border p-2 text-center"><div class="text-[10px] font-bold">${t}</div><div class="text-lg font-bold">${v}</div></div>`;
+  $("page").innerHTML=`<div class="mb-4 flex items-center justify-between bg-slate-50 p-3"><span class="text-lg font-bold"><span style="color:#662d91">Fed</span><span style="color:#ff6600">Ex</span></span><span class="text-right font-bold">FECHA<br><span class="inline-block border border-black px-3 py-1 font-normal">${p?"23/12/2026":hl("28/12/2026",1)}</span></span></div>
+  <div class="font-bold">LOCALIDAD:</div><div class="text-base font-bold">NAVOJOA</div><div class="mb-3 text-base text-slate-500">DEVOLUCIONES Y RECOLECCIONES</div>
+  <div class="mb-4 flex gap-2">${box("TOTAL RECOLECCIONES",C.length)}${box("TOTAL DEVOLUCIONES",hl(d.length,!p))}${box("TOTAL GENERAL",hl(d.length+C.length,!p))}</div>
+  <div class="flex gap-6"><div class="flex-1"><div class="p-1.5 font-bold text-white" style="background:#662d91">DEVOLUCION (Envío no entregado)</div>${d.map((x,i)=>`<div class="flex border-b p-1.5"><span class="w-[15%]">${i+1}</span><span class="w-[45%]">${hl(x[0],x[3]&&!p)}</span><span class="font-bold text-red-700">${hl(code(x[2]),!p&&(x[2]===""||x[2]==="17"))}</span></div>`).join("")}</div>
+  <div class="flex-1"><div class="p-1.5 font-bold text-white" style="background:#ff6600">RECOLECCIONES</div>${C.map((x,i)=>`<div class="flex border-b p-1.5"><span class="w-[60%]">${x}</span><span class="w-[20%]">NAV</span><span>${i+1}</span></div>`).join("")}</div></div>
+  <div class="mx-auto mt-10 w-3/5 border-t border-black pt-1 text-center">Nombre y Firma</div>`;
+}
+function go(s){document.querySelectorAll(".st").forEach(b=>{const o=b.dataset.s===s;b.classList.toggle("bg-primary",o);b.classList.toggle("text-white",o)});$("det").classList.toggle("hidden",s!=="det");$("doc").classList.toggle("hidden",s==="det");if(s!=="det")doc(s==="pro")}
+document.querySelectorAll(".st").forEach(b=>b.onclick=()=>go(b.dataset.s));
+const open=o=>{$("menu").classList.toggle("hidden",!o);$("gen").setAttribute("aria-expanded",o)};
+$("gen").onclick=e=>{e.stopPropagation();open($("menu").classList.contains("hidden"))};document.addEventListener("click",()=>open(false));document.addEventListener("keydown",e=>e.key==="Escape"&&open(false));
+document.querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>{const k=b.dataset.k;$("gen").disabled=true;$("genT").textContent="Generando…";setTimeout(()=>{$("gen").disabled=false;$("genT").textContent="Generar documentos";const n="RAMÓN FÉLIX--Navojoa--Devoluciones--23-12-2026",x=k==="PDF"?[".pdf"]:k==="Excel"?[".xlsx"]:[".pdf",".xlsx"];$("toast").innerHTML=`<b>${k} ${x.length>1?"descargados":"descargado"}</b>${x.map(e=>`<div class="mt-1 break-all text-muted-foreground">${n}${e}</div>`).join("")}`;$("toast").classList.remove("hidden");setTimeout(()=>$("toast").classList.add("hidden"),5000)},900)});
+go("det");lucide.createIcons();
+</script></body></html>

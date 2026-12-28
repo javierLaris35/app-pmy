@@ -3,17 +3,23 @@
 import { PmyLoader, PmySpinner } from "@/components/ui/pmy-loader"
 import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
-import { ArrowLeft, ArrowRightLeft, FileSpreadsheet, FileText, Package, RotateCcw } from "lucide-react"
+import { ArrowLeft, ArrowRightLeft, ChevronDown, FileDown, Files, FileSpreadsheet, FileText, Package, RotateCcw } from "lucide-react"
 import { AppLayout } from "@/components/app-layout"
 import { OperationHeader } from "@/components/shared/operation-header"
 import { Button } from "@/components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { toast } from "@/lib/toast"
-import { EmailStatus } from "@/lib/types"
 import { getReturningDetail, ReturningBatchDetail } from "@/lib/services/returning"
-import { downloadReturningExcel, downloadReturningPdf } from "@/lib/services/returning/download-files"
+import { hasPrintableItems } from "@/lib/services/returning/detail-to-forms"
+import { downloadReturningDocuments, type ReturningDocumentKind } from "@/lib/services/returning/download-files"
 import { ReturningDevolutionsTable } from "./returning-devolutions-table"
 import { UndoDevolutionDialog } from "./undo-devolution-dialog"
 
@@ -32,7 +38,7 @@ export default function ReturningDetailScreen({ id }: { id: string }) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [undoTarget, setUndoTarget] = useState<{ id: string; trackingNumber: string } | null>(null)
-  const [downloading, setDownloading] = useState<"pdf" | "excel" | null>(null)
+  const [generating, setGenerating] = useState(false)
 
   const load = useCallback(async () => {
     setError(null)
@@ -54,19 +60,17 @@ export default function ReturningDetailScreen({ id }: { id: string }) {
     load()
   }, [load])
 
-  const download = async (kind: "pdf" | "excel") => {
-    setDownloading(kind)
+  const generate = async (kind: ReturningDocumentKind) => {
+    setGenerating(true)
     try {
-      if (kind === "pdf") await downloadReturningPdf(id)
-      else await downloadReturningExcel(id)
+      await downloadReturningDocuments(id, kind)
+      toast.success(kind === "both" ? "PDF y Excel descargados" : `${kind === "pdf" ? "PDF" : "Excel"} descargado`)
     } catch (e: any) {
-      toast.error(e?.message || `No se pudo descargar el ${kind === "pdf" ? "PDF" : "Excel"}`)
+      toast.error(e?.response?.data?.message || e?.message || "No se pudieron generar los documentos")
     } finally {
-      setDownloading(null)
+      setGenerating(false)
     }
   }
-
-  const alreadySent = detail?.emailStatus === EmailStatus.SENT
 
   return (
     <AppLayout>
@@ -82,26 +86,27 @@ export default function ReturningDetailScreen({ id }: { id: string }) {
                 <ArrowLeft className="mr-1 h-4 w-4" /> Volver
               </Link>
             </Button>
-            {alreadySent && (
-              <>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => download("pdf")} disabled={!!downloading} aria-label="Descargar PDF">
-                      {downloading === "pdf" ? <PmySpinner className="h-4 w-4" /> : <FileText className="h-4 w-4" />}
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>Descargar PDF</TooltipContent>
-                </Tooltip>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => download("excel")} disabled={!!downloading} aria-label="Descargar Excel">
-                      {downloading === "excel" ? <PmySpinner className="h-4 w-4" /> : <FileSpreadsheet className="h-4 w-4" />}
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>Descargar Excel</TooltipContent>
-                </Tooltip>
-              </>
-            )}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button size="sm" disabled={!detail || !hasPrintableItems(detail) || generating}>
+                  {generating ? <PmySpinner className="mr-1 h-4 w-4" /> : <FileDown className="mr-1 h-4 w-4" />}
+                  {generating ? "Generando…" : "Generar documentos"}
+                  <ChevronDown className="ml-1 h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-52">
+                <DropdownMenuItem onSelect={() => generate("pdf")}>
+                  <FileText className="mr-2 h-4 w-4" /> PDF
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => generate("excel")}>
+                  <FileSpreadsheet className="mr-2 h-4 w-4" /> Excel
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={() => generate("both")}>
+                  <Files className="mr-2 h-4 w-4" /> PDF y Excel
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         }
       />
