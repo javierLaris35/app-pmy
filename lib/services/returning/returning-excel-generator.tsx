@@ -1,24 +1,16 @@
 import { Collection, Devolution } from '@/lib/types';
-import { STATUS_TO_DEX_CODE } from '@/utils/shipment-status.utils';
+import { dexCodeFor } from '@/utils/shipment-status.utils';
 import ExcelJS from 'exceljs';
 import { saveAs } from 'file-saver';
-
-function getStatusCode(status: string | undefined | null): string {
-  if (!status) return "";
-  const cleanStatus = status.trim().toUpperCase();
-  if (STATUS_TO_DEX_CODE[cleanStatus]) return STATUS_TO_DEX_CODE[cleanStatus];
-  for (const [key, value] of Object.entries(STATUS_TO_DEX_CODE)) {
-    if (cleanStatus.includes(key.toUpperCase()) || key.toUpperCase().includes(cleanStatus)) return value;
-  }
-  return status || "";
-}
 
 export async function generateFedExExcel(
   collections: Collection[],
   devolutions: Devolution[],
   subsidiaryName: string,
   charges: any[] = [],
-  forDownload = true
+  forDownload = true,
+  /** Fecha impresa (dd/mm/aaaa). Sin ella, la del día. */
+  documentDate?: string
 ) {
   const workbook = new ExcelJS.Workbook();
   const worksheet = workbook.addWorksheet('Reporte');
@@ -36,7 +28,7 @@ export async function generateFedExExcel(
   ];
 
   // --- 2. ENCABEZADO ---
-  const currentDate = new Date().toLocaleDateString("es-ES", { day: "2-digit", month: "2-digit", year: "numeric" });
+  const currentDate = documentDate ?? new Date().toLocaleDateString("es-ES", { day: "2-digit", month: "2-digit", year: "numeric" });
 
   worksheet.mergeCells('A1:H1');
   const titleCell = worksheet.getCell('A1');
@@ -99,7 +91,7 @@ export async function generateFedExExcel(
 
     // Devoluciones
     if (devolutions[i]) {
-      const status = getStatusCode(devolutions[i].status);
+      const status = dexCodeFor(devolutions[i].status);
       row.getCell(1).value = i + 1;
       row.getCell(2).value = String(devolutions[i].trackingNumber);
       row.getCell(3).value = status;

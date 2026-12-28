@@ -7,7 +7,7 @@ import {
   StyleSheet,
 } from '@react-pdf/renderer';
 import { Collection, Devolution } from '../types';
-import { STATUS_TO_DEX_CODE } from '@/utils/shipment-status.utils';
+import { dexCodeFor } from '@/utils/shipment-status.utils';
 
 const styles = StyleSheet.create({
   page: {
@@ -130,31 +130,23 @@ const styles = StyleSheet.create({
   columnGap: { width: '4%' },
 });
 
-const getStatusCode = (status: string = ""): string => {
-  const cleanStatus = status.trim().toUpperCase();
-  if (STATUS_TO_DEX_CODE[cleanStatus]) return STATUS_TO_DEX_CODE[cleanStatus];
-
-  const foundKey = Object.keys(STATUS_TO_DEX_CODE).find(key => 
-    cleanStatus.includes(key.toUpperCase()) || key.toUpperCase().includes(cleanStatus)
-  );
-  
-  return foundKey ? STATUS_TO_DEX_CODE[foundKey] : status;
-};
-
 export const EnhancedFedExPDF = ({
   collections = [],
   devolutions = [],
   subsidiaryName = "",
+  documentDate,
 }: {
   collections: Collection[];
   devolutions: Devolution[];
   subsidiaryName: string;
+  /** Fecha impresa (dd/mm/aaaa). Sin ella, la del día. */
+  documentDate?: string;
 }) => {
-  const currentDate = useMemo(() => new Date().toLocaleDateString("es-ES", {
+  const currentDate = useMemo(() => documentDate ?? new Date().toLocaleDateString("es-ES", {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
-  }), []);
+  }), [documentDate]);
 
   const totalCollectionPackages = collections.length;
   const totalDevolutionPackages = devolutions.length;
@@ -223,7 +215,7 @@ export const EnhancedFedExPDF = ({
                 <Text style={styles.col45}>MOTIVO</Text>
               </View>
               {devolutions.map((dev, index) => {
-                const statusCode = getStatusCode(dev.status);
+                const statusCode = dexCodeFor(dev.status);
                 const isDex = statusCode.includes('DEX') || statusCode.includes('FRAUDE');
                 return (
                   <View key={`dev-${dev.trackingNumber}-${index}`} style={[styles.tableRow, index % 2 === 0 ? styles.tableRowEven : {}]}>

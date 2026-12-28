@@ -15,32 +15,35 @@ function triggerDownload(blob: Blob, filename: string) {
   setTimeout(() => URL.revokeObjectURL(url), 60_000)
 }
 
-/**
- * Regenera y DESCARGA el PDF de una salida a partir de su detalle persistido, sin enviar correo.
- * Mismos componentes que la creación/reenvío, por lo que el documento es idéntico.
- */
-export async function downloadReturningPdf(salidaId: string): Promise<void> {
-  const { subsidiaryName, collections, devolutions, baseName } = await buildReturningForms(salidaId)
-  const blob = await pdf(
-    <EnhancedFedExPDF
-      key={Date.now()}
-      collections={collections as any}
-      devolutions={devolutions as any}
-      subsidiaryName={subsidiaryName}
-    />,
-  ).toBlob()
-  triggerDownload(blob, `${baseName}.pdf`)
-}
+export type ReturningDocumentKind = "pdf" | "excel" | "both"
 
 /**
- * Regenera y DESCARGA el Excel de una salida a partir de su detalle persistido, sin enviar correo.
- * Usa `forDownload=false` para obtener el buffer y descargarlo con el nombre canónico de la salida.
+ * Regenera y DESCARGA el PDF y/o el Excel de una salida a partir de su detalle guardado, sin enviar
+ * correo. Con "both" no se descarga nada hasta que los dos están listos.
  */
-export async function downloadReturningExcel(salidaId: string): Promise<void> {
-  const { subsidiaryName, collections, devolutions, baseName } = await buildReturningForms(salidaId)
-  const buffer = await generateFedExExcel(collections as any, devolutions as any, subsidiaryName, [], false)
-  const blob = new Blob([buffer], {
-    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-  })
-  triggerDownload(blob, `${baseName}.xlsx`)
+export async function downloadReturningDocuments(salidaId: string, kind: ReturningDocumentKind): Promise<void> {
+  const { subsidiaryName, documentDate, collections, devolutions, baseName } = await buildReturningForms(salidaId)
+  const files: { blob: Blob; name: string }[] = []
+
+  if (kind !== "excel") {
+    const blob = await pdf(
+      <EnhancedFedExPDF
+        key={Date.now()}
+        collections={collections as any}
+        devolutions={devolutions as any}
+        subsidiaryName={subsidiaryName}
+        documentDate={documentDate}
+      />,
+    ).toBlob()
+    files.push({ blob, name: `${baseName}.pdf` })
+  }
+  if (kind !== "pdf") {
+    const buffer = await generateFedExExcel(collections as any, devolutions as any, subsidiaryName, [], false, documentDate)
+    const blob = new Blob([buffer], {
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    })
+    files.push({ blob, name: `${baseName}.xlsx` })
+  }
+
+  files.forEach((f) => triggerDownload(f.blob, f.name))
 }

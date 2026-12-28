@@ -288,6 +288,7 @@ export const STATUS_TO_DEX_CODE: Record<string, string> = {
   "07": "DEX07",
   "08": "DEX08",
   "12": "DEX12",
+  "17": "DEX17",
   "GF": "GUIA FRAUDE",
   DEX03: "DEX03",
   DEX07: "DEX07",
@@ -305,3 +306,12 @@ export const STATUS_TO_DEX_CODE: Record<string, string> = {
   "VISITA FALLIDA": "DEX08",
   "cambio_fecha_solicitado": "DEX17"
 };
+
+/** Código DEX que se imprime en los documentos de devoluciones. Sin motivo queda vacío. */
+export function dexCodeFor(status?: string | null): string {
+  const clean = (status ?? "").trim().toUpperCase();
+  if (!clean) return "";
+  if (STATUS_TO_DEX_CODE[clean]) return STATUS_TO_DEX_CODE[clean];
+  const key = Object.keys(STATUS_TO_DEX_CODE).find((k) => clean.includes(k.toUpperCase()) || k.toUpperCase().includes(clean));
+  return key ? STATUS_TO_DEX_CODE[key] : status ?? "";
+}

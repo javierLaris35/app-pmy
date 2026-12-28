@@ -14,7 +14,7 @@ export async function regenerateAndSendReturningEmail(
   salidaId: string,
   opts?: { isResend?: boolean },
 ): Promise<ReturningEmailResult> {
-  const { subsidiaryName, collections, devolutions, baseName } = await buildReturningForms(salidaId)
+  const { subsidiaryName, documentDate, collections, devolutions, baseName } = await buildReturningForms(salidaId)
 
   const pdfBlob = await pdf(
     <EnhancedFedExPDF
@@ -22,11 +22,12 @@ export async function regenerateAndSendReturningEmail(
       collections={collections as any}
       devolutions={devolutions as any}
       subsidiaryName={subsidiaryName}
+      documentDate={documentDate}
     />,
   ).toBlob()
   const pdfFile = new File([pdfBlob], `${baseName}.pdf`, { type: "application/pdf" })
 
-  const excelBuffer = await generateFedExExcel(collections as any, devolutions as any, subsidiaryName, [], false)
+  const excelBuffer = await generateFedExExcel(collections as any, devolutions as any, subsidiaryName, [], false, documentDate)
   const excelFile = new File(
     [new Blob([excelBuffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" })],
     `${baseName}.xlsx`,
